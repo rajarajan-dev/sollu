@@ -6,18 +6,19 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
+import { NavLink } from 'react-router-dom'
 
 interface AdminNavigationProps {
   isOpen: boolean
   onClose: () => void
 }
 
-const navigationItems: Array<{ label: string; icon: LucideIcon; href: string }> = [
-  { label: 'Dashboard', icon: LayoutDashboard, href: '#dashboard' },
-  { label: 'Generate Content', icon: Sparkles, href: '#generate-content' },
-  { label: 'Review Queue', icon: ClipboardCheck, href: '#review-queue' },
-  { label: 'Users', icon: Users, href: '#users' },
-  { label: 'Settings', icon: Settings, href: '#settings' },
+const navigationItems: Array<{ label: string; icon: LucideIcon; to: string }> = [
+  { label: 'Dashboard', icon: LayoutDashboard, to: '/dashboard' },
+  { label: 'Generate Content', icon: Sparkles, to: '/generate-content' },
+  { label: 'Review Queue', icon: ClipboardCheck, to: '/review-queue' },
+  { label: 'Users', icon: Users, to: '/users' },
+  { label: 'Settings', icon: Settings, to: '/settings' },
 ]
 
 export function AdminNavigation({ isOpen, onClose }: AdminNavigationProps) {
@@ -38,20 +39,22 @@ export function AdminNavigation({ isOpen, onClose }: AdminNavigationProps) {
         }`}
       >
         <nav className="space-y-1 px-3" aria-label="Main navigation">
-          {navigationItems.map(({ label, icon: Icon, href }) => (
-            <a
+          {navigationItems.map(({ label, icon: Icon, to }) => (
+            <NavLink
               key={label}
-              href={href}
+              to={to}
               onClick={onClose}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-                label === 'Dashboard'
-                  ? 'bg-blue-50 text-blue-700 hover:bg-blue-100'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                  isActive
+                    ? 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`
+              }
             >
               <Icon size={18} />
               {label}
-            </a>
+            </NavLink>
           ))}
         </nav>
       </aside>
