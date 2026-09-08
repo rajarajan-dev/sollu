@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { router as healthRouter } from './routes/health';
+import { router as adminRouter } from './routes/admin';
 
 const app = express();
 app.use(cors());
@@ -14,6 +15,7 @@ app.get('/', (_req, res) => {
 });
 
 app.use('/health', healthRouter);
+app.use('/api/v1/admin', adminRouter);
 
 app.listen(port, () => {
   // eslint-disable-next-line no-console

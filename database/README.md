@@ -16,6 +16,15 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/001_initial_schem
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/002_schema_comments.sql
 ```
 
+Load local dashboard demo data with:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/seeds/001_admin_demo_data.sql
+```
+
+The demo seed is repeatable and adds 26 A-Z vocabulary records, three users,
+review data, and grammar details for development.
+
 The database password must come from the server-side environment and must never be committed or exposed to web or mobile clients.
 
 ## Relationships

@@ -28,6 +28,17 @@ Health endpoint
 
 GET /health
 
+Admin endpoints
+
+GET /api/v1/admin/dashboard
+GET /api/v1/admin/words/alphabet-counts
+GET /api/v1/admin/words/letter/:letter?page=1&limit=10
+GET /api/v1/admin/words/:id
+
+Database configuration is read from `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`,
+and `DB_PASSWORD`. Copy `.env.example` to the environment file used by the
+selected start script and keep the real password out of source control.
+
 Notes
 
 - This project is set up for pnpm but will work with npm or yarn if you prefer (adjust commands accordingly).
