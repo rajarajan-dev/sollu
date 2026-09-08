@@ -1,9 +1,7 @@
+import { AdminPortalScreen } from './screens/AdminPortalScreen'
+
 function App() {
-  return (
-    <>
-      <div className="flex">Admin</div>
-    </>
-  )
+  return <AdminPortalScreen />
 }
 
 export default App
