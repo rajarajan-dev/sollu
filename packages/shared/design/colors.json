@@ -1,0 +1,23 @@
+{
+  "primary": "#4F46E5",
+  "ink": "#0F172A",
+  "muted": "#475569",
+  "border": "#E2E8F0",
+  "background": "#F8FAFC",
+  "surface": "#FFFFFF",
+  "secondary": "#64748B",
+  "success": "#166534",
+  "warning": "#92400E",
+  "error": "#B91C1C",
+  "information": "#1D4ED8",
+  "disabled": "#CBD5E1",
+  "hover": "#4338CA",
+  "pressed": "#3730A3",
+  "selected": "#EEF2FF",
+  "focus": "#6366F1",
+  "overlay": "#0F172A66",
+  "positive": "#DCFCE7",
+  "caution": "#FEF3C7",
+  "negative": "#FEE2E2",
+  "info-light": "#DBEAFE"
+}

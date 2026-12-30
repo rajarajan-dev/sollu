@@ -1,0 +1,166 @@
+{
+  "english": {
+    "display": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 48, "lineHeight": 56 },
+      "mobile": { "fontSize": 36, "lineHeight": 44 }
+    },
+    "h1": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 36, "lineHeight": 44 },
+      "mobile": { "fontSize": 32, "lineHeight": 40 }
+    },
+    "h2": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 30, "lineHeight": 38 },
+      "mobile": { "fontSize": 28, "lineHeight": 36 }
+    },
+    "h3": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 24, "lineHeight": 32 },
+      "mobile": { "fontSize": 24, "lineHeight": 32 }
+    },
+    "h4": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 22, "lineHeight": 30 },
+      "mobile": { "fontSize": 20, "lineHeight": 28 }
+    },
+    "h5": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 18, "lineHeight": 26 },
+      "mobile": { "fontSize": 18, "lineHeight": 26 }
+    },
+    "h6": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 16, "lineHeight": 24 },
+      "mobile": { "fontSize": 16, "lineHeight": 24 }
+    },
+    "body-large": {
+      "fontFamily": "Inter",
+      "fontWeight": 400,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 18, "lineHeight": 26 },
+      "mobile": { "fontSize": 18, "lineHeight": 26 }
+    },
+    "body-regular": {
+      "fontFamily": "Inter",
+      "fontWeight": 400,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 16, "lineHeight": 24 },
+      "mobile": { "fontSize": 16, "lineHeight": 24 }
+    },
+    "body-small": {
+      "fontFamily": "Inter",
+      "fontWeight": 400,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 14, "lineHeight": 20 },
+      "mobile": { "fontSize": 14, "lineHeight": 20 }
+    },
+    "label": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 14, "lineHeight": 20 },
+      "mobile": { "fontSize": 14, "lineHeight": 20 }
+    },
+    "caption": {
+      "fontFamily": "Inter",
+      "fontWeight": 400,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 12, "lineHeight": 18 },
+      "mobile": { "fontSize": 12, "lineHeight": 18 }
+    },
+    "button": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 15, "lineHeight": 21 },
+      "mobile": { "fontSize": 16, "lineHeight": 24 }
+    },
+    "code": {
+      "fontFamily": "JetBrains Mono",
+      "fontWeight": 400,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 15, "lineHeight": 21 },
+      "mobile": { "fontSize": 14, "lineHeight": 20 }
+    },
+    "link": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 16, "lineHeight": 24 },
+      "mobile": { "fontSize": 16, "lineHeight": 24 }
+    },
+    "bold": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 16, "lineHeight": 24 },
+      "mobile": { "fontSize": 16, "lineHeight": 24 }
+    },
+    "italic": {
+      "fontFamily": "Inter",
+      "fontWeight": 400,
+      "fontStyle": "italic",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 16, "lineHeight": 24 },
+      "mobile": { "fontSize": 16, "lineHeight": 24 }
+    }
+  },
+  "tamil": {
+    "heading": {
+      "fontFamily": "Tamil Sangam MN",
+      "fontWeight": 700,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 28, "lineHeight": 40 },
+      "mobile": { "fontSize": 24, "lineHeight": 36 }
+    },
+    "body": {
+      "fontFamily": "Tamil Sangam MN",
+      "fontWeight": 400,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 22, "lineHeight": 34 },
+      "mobile": { "fontSize": 20, "lineHeight": 32 }
+    },
+    "label": {
+      "fontFamily": "Tamil Sangam MN",
+      "fontWeight": 700,
+      "fontStyle": "normal",
+      "letterSpacing": 0,
+      "desktop": { "fontSize": 18, "lineHeight": 30 },
+      "mobile": { "fontSize": 18, "lineHeight": 30 }
+    }
+  }
+}
