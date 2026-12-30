@@ -1,0 +1,25 @@
+{
+  "name": "@repo/storybook-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "storybook": "storybook dev -p 6006 --no-open",
+    "build": "storybook build -o dist"
+  },
+  "dependencies": {
+    "@repo/ui": "workspace:*",
+    "@repo/shared": "workspace:*",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "@fontsource/inter": "^5.2.5"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "typescript": "~6.0.3",
+    "storybook": "11.1.2",
+    "@storybook/react-vite": "11.1.2",
+    "vite": "^8.1.1",
+    "@vitejs/plugin-react": "^6.0.3"
+  }
+}

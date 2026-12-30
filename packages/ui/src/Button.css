@@ -1,0 +1,56 @@
+.sollu-primary {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 204px;
+  min-height: var(--button-height);
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--surface);
+  font: var(--button-font);
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.sollu-primary:enabled:is(:hover, [data-preview='hover']) {
+  background: var(--hover);
+}
+.sollu-primary:enabled:is(:active, [data-preview='pressed']) {
+  background: var(--pressed);
+}
+.sollu-primary:is(:focus-visible, [data-preview='focused']) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.sollu-primary:disabled {
+  background: var(--disabled);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.sollu-primary[aria-busy='true'] {
+  background: var(--primary);
+  color: var(--surface);
+  cursor: progress;
+}
+.sollu-primary[aria-busy='true'] > span {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: sollu-spin 0.8s linear infinite;
+}
+@keyframes sollu-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sollu-primary[aria-busy='true'] > span {
+    animation: none;
+  }
+}

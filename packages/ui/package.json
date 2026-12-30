@@ -17,6 +17,10 @@
   "devDependencies": {
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "@storybook/react-vite": "11.1.2"
+  },
+  "dependencies": {
+    "@repo/shared": "workspace:*"
   }
 }

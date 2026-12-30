@@ -1,0 +1,32 @@
+{
+  "name": "@repo/storybook-mobile",
+  "private": true,
+  "version": "0.0.0",
+  "main": "index.tsx",
+  "scripts": {
+    "storybook": "node --dns-result-order=ipv4first node_modules/expo/bin/cli start --localhost --port 8082",
+    "type-check": "sb-rn-get-stories && tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "19.2.3",
+    "react-native": "0.86.0",
+    "@repo/shared": "workspace:*",
+    "@repo/ui-native": "workspace:*",
+    "expo": "~57.0.7",
+    "@expo-google-fonts/inter": "^0.4.1",
+    "@gorhom/bottom-sheet": "^5",
+    "expo-font": "~57.0.1",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-gesture-handler": "~2.32.0",
+    "react-native-reanimated": "4.5.0",
+    "react-native-worklets": "0.10.0",
+    "@react-native-community/slider": "5.2.0",
+    "@react-native-community/datetimepicker": "9.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "typescript": "~6.0.3",
+    "storybook": "11.1.2",
+    "@storybook/react-native": "11.0.1"
+  }
+}
