@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-native'
 import { View } from 'react-native'
 import { ButtonView } from './Button'
-import colors from '@repo/shared/design/colors.json'
 
 const meta: Meta<typeof ButtonView> = {
   title: 'Buttons/Primary',
@@ -9,7 +8,7 @@ const meta: Meta<typeof ButtonView> = {
   args: { children: 'Save changes' },
   decorators: [
     (Story) => (
-      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.background }}>
+      <View className="flex-1 justify-center bg-background">
         <Story />
       </View>
     ),

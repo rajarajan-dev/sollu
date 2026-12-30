@@ -1,4 +1,5 @@
 import { view } from './.rnstorybook/storybook.requires'
+import './global.css'
 import { registerRootComponent } from 'expo'
 import { useFonts } from 'expo-font'
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold'

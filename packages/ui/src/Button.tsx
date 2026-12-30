@@ -1,30 +1,6 @@
-import type { ComponentPropsWithoutRef, CSSProperties } from 'react'
-import colors from '@repo/shared/design/colors.json'
-import sizes from '@repo/shared/design/sizing.json'
-import typeScale from '@repo/shared/design/typography.json'
-import './Button.css'
+import type { ComponentPropsWithoutRef } from 'react'
 
 type Props = ComponentPropsWithoutRef<'button'> & { loading?: boolean }
-const font = typeScale.english.button
-const tokens = {
-  '--primary': colors.primary,
-  '--hover': colors.hover,
-  '--pressed': colors.pressed,
-  '--focus': colors.focus,
-  '--disabled': colors.disabled,
-  '--muted': colors.muted,
-  '--surface': colors.surface,
-  '--button-height': sizes.height.medium + 'px',
-  '--button-font':
-    font.fontWeight +
-    ' ' +
-    font.desktop.fontSize +
-    'px/' +
-    font.desktop.lineHeight +
-    'px ' +
-    font.fontFamily +
-    ', sans-serif',
-} as CSSProperties
 
 export function Button({
   loading,
@@ -32,21 +8,28 @@ export function Button({
   type = 'button',
   children,
   className = '',
-  style,
   ...props
 }: Props) {
+  const state = loading
+    ? 'cursor-progress bg-primary text-surface'
+    : disabled
+      ? 'cursor-not-allowed bg-disabled text-muted'
+      : 'cursor-pointer bg-primary text-surface hover:bg-hover active:bg-pressed data-[preview=hover]:bg-hover data-[preview=pressed]:bg-pressed'
+
   return (
     <button
       {...props}
       type={type}
-      className={'sollu-primary ' + className}
-      style={{ ...tokens, ...style }}
       disabled={disabled || loading}
       aria-busy={!!loading}
+      className={`inline-flex min-h-control-md min-w-[204px] items-center justify-center gap-button-gap rounded-[8px] px-button-pad font-button text-button font-action tracking-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-[preview=focused]:outline-2 data-[preview=focused]:outline-offset-2 data-[preview=focused]:outline-focus ${state} ${className}`}
     >
       {loading ? (
         <>
-          <span aria-hidden="true" />
+          <span
+            aria-hidden="true"
+            className="size-icon-md rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
+          />
           Loading
         </>
       ) : (

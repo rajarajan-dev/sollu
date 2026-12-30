@@ -1,1 +1,1 @@
-{ "expo": { "name": "Sollu UI", "slug": "sollu-storybook" } }
+{ "expo": { "name": "Sollu UI", "slug": "sollu-storybook", "userInterfaceStyle": "automatic" } }

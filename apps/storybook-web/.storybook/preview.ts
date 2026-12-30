@@ -1,4 +1,4 @@
-import '@fontsource/inter/600.css'
+import './theme.css'
 import colors from '@repo/shared/design/colors.json'
 
 export default {

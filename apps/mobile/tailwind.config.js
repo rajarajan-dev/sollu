@@ -1,9 +1,12 @@
-/** @type {import('tailwindcss').Config} */
+const buttonTheme = require('@repo/shared/design/button-theme.cjs')
+
 module.exports = {
-  content: ['./App.{js,jsx,ts,tsx}', './src/**/*.{js,jsx,ts,tsx}'],
+  content: [
+    './App.tsx',
+    './index.tsx',
+    './src/**/*.{js,jsx,ts,tsx}',
+    '../../packages/ui-native/src/**/*.tsx',
+  ],
   presets: [require('nativewind/preset')],
-  theme: {
-    extend: {},
-  },
-  plugins: [],
+  theme: { extend: buttonTheme('mobile') },
 }

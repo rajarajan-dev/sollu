@@ -1,9 +1,5 @@
-import { useState } from 'react'
 import { ActivityIndicator, Pressable, Text, type PressableProps } from 'react-native'
 import colors from '@repo/shared/design/colors.json'
-import sizes from '@repo/shared/design/sizing.json'
-import typeScale from '@repo/shared/design/typography.json'
-
 type Props = Omit<PressableProps, 'children' | 'style'> & {
   children: string
   loading?: boolean
@@ -23,59 +19,32 @@ export function ButtonView({
 }: Props & {
   previewState?: 'hover' | 'pressed' | 'focused'
 }) {
-  const [hover, setHover] = useState(false)
-  const [focus, setFocus] = useState(false)
-  const inactive = !!disabled && !loading
   const blocked = !!disabled || !!loading
-  const color = inactive ? colors.muted : colors.surface
+  const state = loading
+    ? 'bg-primary'
+    : disabled
+      ? 'bg-disabled'
+      : previewState === 'pressed'
+        ? 'bg-pressed'
+        : previewState === 'hover'
+          ? 'bg-hover'
+          : 'bg-primary hover:bg-hover active:bg-pressed'
+  const focus =
+    !blocked && previewState === 'focused'
+      ? 'border-focus'
+      : 'border-transparent focus:border-focus'
   return (
     <Pressable
       {...props}
       accessibilityRole="button"
       disabled={blocked}
       accessibilityState={{ ...props.accessibilityState, disabled: blocked, busy: !!loading }}
-      onHoverIn={(e) => {
-        setHover(true)
-        props.onHoverIn?.(e)
-      }}
-      onHoverOut={(e) => {
-        setHover(false)
-        props.onHoverOut?.(e)
-      }}
-      onFocus={(e) => {
-        setFocus(true)
-        props.onFocus?.(e)
-      }}
-      onBlur={(e) => {
-        setFocus(false)
-        props.onBlur?.(e)
-      }}
-      style={({ pressed }) => ({
-        minHeight: sizes.height.medium,
-        minWidth: 204,
-        paddingHorizontal: sizes.space[16],
-        borderRadius: 8,
-        borderWidth: 2,
-        alignSelf: 'center',
-        borderColor:
-          !blocked && (focus || previewState === 'focused') ? colors.focus : 'transparent',
-        backgroundColor: inactive
-          ? colors.disabled
-          : loading
-            ? colors.primary
-            : pressed || previewState === 'pressed'
-              ? colors.pressed
-              : hover || previewState === 'hover'
-                ? colors.hover
-                : colors.primary,
-        flexDirection: 'row',
-        gap: sizes.space[8],
-        alignItems: 'center',
-        justifyContent: 'center',
-      })}
+      className={`min-h-control-md min-w-[204px] flex-row items-center justify-center self-center gap-button-gap rounded-[8px] border-2 px-button-pad ${state} ${focus}`}
     >
-      {loading && <ActivityIndicator color={color} size="small" />}
-      <Text style={{ ...typeScale.english.button.mobile, fontFamily: 'Inter_600SemiBold', color }}>
+      {loading && <ActivityIndicator color={colors.surface} size="small" />}
+      <Text
+        className={`font-button text-button tracking-normal ${disabled && !loading ? 'text-muted' : 'text-surface'}`}
+      >
         {loading ? 'Loading' : children}
       </Text>
     </Pressable>
