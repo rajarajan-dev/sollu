@@ -11,7 +11,8 @@
     "64": 64
   },
   "radius": {
-    "card": 12
+    "card": 12,
+    "control": 8
   },
   "border": {
     "width": 1
@@ -33,5 +34,10 @@
   "shadow": {
     "blur": 24,
     "y": 8
+  },
+  "buttonMinWidth": {
+    "small": 184,
+    "medium": 204,
+    "large": 224
   }
 }

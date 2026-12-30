@@ -1,40 +1,93 @@
+import { useState } from 'react'
+import { buttonStyle, type ButtonOptions, type PreviewState } from '@repo/shared'
+import { Icon } from './Icon'
 import type { ComponentPropsWithoutRef } from 'react'
+type Props = ButtonOptions & Omit<ComponentPropsWithoutRef<'button'>, 'children'>
 
-type Props = ComponentPropsWithoutRef<'button'> & { loading?: boolean }
+export function Button(props: Props) {
+  return <ButtonView {...props} />
+}
 
-export function Button({
+export function ButtonView({
+  variant = 'primary',
+  icon,
+  label,
+  size = 'medium',
+  fullWidth,
   loading,
   disabled,
-  type = 'button',
   children,
+  previewState,
+  type = 'button',
   className = '',
   ...props
-}: Props) {
+}: Props & { previewState?: PreviewState }) {
+  const [hover, setHover] = useState(false)
+  const [pressed, setPressed] = useState(false)
+  const [focus, setFocus] = useState(false)
+  const blocked = !!(loading || disabled)
+  const iconOnly = variant === 'icon-only'
   const state = loading
-    ? 'cursor-progress bg-primary text-surface'
+    ? 'loading'
     : disabled
-      ? 'cursor-not-allowed bg-disabled text-muted'
-      : 'cursor-pointer bg-primary text-surface hover:bg-hover active:bg-pressed data-[preview=hover]:bg-hover data-[preview=pressed]:bg-pressed'
-
+      ? 'disabled'
+      : (previewState ?? (pressed ? 'pressed' : focus ? 'focused' : hover ? 'hover' : 'default'))
+  const styles = buttonStyle(variant, size, fullWidth, state)
   return (
     <button
       {...props}
       type={type}
-      disabled={disabled || loading}
+      aria-label={label ?? props['aria-label']}
+      disabled={blocked}
       aria-busy={!!loading}
-      className={`inline-flex min-h-control-md min-w-[204px] items-center justify-center gap-button-gap rounded-[8px] px-button-pad font-button text-button font-action tracking-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-[preview=focused]:outline-2 data-[preview=focused]:outline-offset-2 data-[preview=focused]:outline-focus ${state} ${className}`}
+      onPointerEnter={(e) => {
+        setHover(e.pointerType !== 'touch')
+        props.onPointerEnter?.(e)
+      }}
+      onPointerLeave={(e) => {
+        setHover(false)
+        setPressed(false)
+        props.onPointerLeave?.(e)
+      }}
+      onPointerDown={(e) => {
+        setPressed(true)
+        props.onPointerDown?.(e)
+      }}
+      onPointerUp={(e) => {
+        setPressed(false)
+        props.onPointerUp?.(e)
+      }}
+      onPointerCancel={(e) => {
+        setPressed(false)
+        props.onPointerCancel?.(e)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === ' ' || e.key === 'Enter') setPressed(true)
+        props.onKeyDown?.(e)
+      }}
+      onKeyUp={(e) => {
+        setPressed(false)
+        props.onKeyUp?.(e)
+      }}
+      onFocus={(e) => {
+        setFocus(e.currentTarget.matches(':focus-visible'))
+        props.onFocus?.(e)
+      }}
+      onBlur={(e) => {
+        setFocus(false)
+        setPressed(false)
+        props.onBlur?.(e)
+      }}
+      className={`inline-flex font-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${styles.container} ${styles.text} ${loading ? 'cursor-progress' : disabled ? 'cursor-not-allowed' : 'cursor-pointer'} ${className}`}
     >
       {loading ? (
-        <>
-          <span
-            aria-hidden="true"
-            className="size-icon-md rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin"
-          />
-          Loading
-        </>
-      ) : (
-        children
-      )}
+        <span className="motion-safe:animate-spin">
+          <Icon name="loading" color="currentColor" />
+        </span>
+      ) : icon ? (
+        <Icon name={icon} color="currentColor" />
+      ) : null}
+      {!iconOnly && (loading ? 'Loading' : children)}
     </button>
   )
 }

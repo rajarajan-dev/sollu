@@ -7,7 +7,9 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@repo/shared": "workspace:*"
+    "@repo/shared": "workspace:*",
+    "lucide-react-native": "^1.25.0",
+    "react-native-svg": "^15.15.5"
   },
   "peerDependencies": {
     "react": "19.2.3",
