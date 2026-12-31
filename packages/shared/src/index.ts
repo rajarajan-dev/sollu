@@ -27,3 +27,4 @@ export type IconProps = {
 }
 export * from './button'
 export * from './field'
+export { demoAdminError } from './demoAdmin'

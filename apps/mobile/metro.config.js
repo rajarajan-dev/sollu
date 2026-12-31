@@ -25,4 +25,15 @@ config.resolver.extraNodeModules = {
   'react-native': path.resolve(projectRoot, 'node_modules/react-native'),
 }
 
+// pnpm may provide separate peer contexts for NativeWind and the app.
+// Register the generated stylesheet in the same runtime used by all JSX.
+const resolveRequest = config.resolver.resolveRequest
+config.resolver.resolveRequest = (context, name, platform) => {
+  const resolve = resolveRequest ?? context.resolveRequest
+  if (name === 'react-native-css-interop' || name.startsWith('react-native-css-interop/')) {
+    return resolve({ ...context, originModulePath: path.join(__dirname, 'index.ts') }, name, platform)
+  }
+  return resolve(context, name, platform)
+}
+
 module.exports = withNativeWind(config, { input: './global.css' })

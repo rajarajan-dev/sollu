@@ -1,10 +1,99 @@
 import './global.css'
+import { useState } from 'react'
+import { KeyboardAvoidingView, Platform, ScrollView, View, Text } from 'react-native'
 import { useFonts } from 'expo-font'
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular'
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold'
+import { demoAdminError } from '@repo/shared'
+import { BrandLockup, Card, TextField, PasswordField, Button } from '@repo/ui-native'
 
 export default function App() {
-  const [, error] = useFonts({ Inter_400Regular, Inter_600SemiBold })
+  const [ready, error] = useFonts({ Inter_400Regular, Inter_600SemiBold })
+  const [signedIn, setSignedIn] = useState(false)
   if (error) throw error
-  return null
+  if (!ready) return null
+  if (signedIn)
+    return <View accessibilityLabel="Vocabulary Library" className="flex-1 bg-background" />
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      className="flex-1 bg-background"
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+      >
+        <View className="w-full max-w-[480px] self-center px-5 py-12">
+          <Card variant="elevated" padding="roomy">
+            <SignIn onSuccess={() => setSignedIn(true)} />
+          </Card>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  )
+}
+function SignIn({ onSuccess }: { onSuccess: () => void }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  function submit() {
+    const message = demoAdminError(email, password)
+    if (message) setError(message)
+    else onSuccess()
+  }
+  return (
+    <>
+      <BrandLockup />
+      <Text
+        accessibilityRole="header"
+        className="mt-8 font-button text-[32px] leading-[40px] text-ink"
+      >
+        Admin sign-in
+      </Text>
+      <Text className="mt-2 font-field text-[16px] leading-[24px] text-muted">
+        Use your work email to access the workspace.
+      </Text>
+      <View className="mt-8 gap-4">
+        <TextField
+          label="Email address"
+          type="email"
+          placeholder="admin@example.com"
+          autoComplete="username"
+          value={email}
+          onChangeText={(value) => {
+            setEmail(value)
+            setError('')
+          }}
+        />
+        <PasswordField
+          label="Password"
+          value={password}
+          returnKeyType="go"
+          onSubmitEditing={submit}
+          onChangeText={(value) => {
+            setPassword(value)
+            setError('')
+          }}
+        />
+        {error && (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            className="font-field text-field text-error"
+          >
+            {error}
+          </Text>
+        )}
+      </View>
+      <View className="mt-8">
+        <Button onPress={submit} size="large" fullWidth>
+          Sign in
+        </Button>
+      </View>
+      <Text className="mt-6 font-field text-field text-muted">
+        Need access? Contact your workspace owner.
+      </Text>
+    </>
+  )
 }
