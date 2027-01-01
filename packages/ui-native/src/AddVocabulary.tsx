@@ -18,6 +18,7 @@ import {
   type Screen,
 } from '@repo/shared/editor'
 import { VocabularyClient, type WorkspaceProps } from '@repo/shared/vocabulary'
+import { ImportFiles } from './ImportFiles'
 import { ReviewQueue } from './ReviewQueue'
 import { VocabularyLibrary } from './VocabularyLibrary'
 import { Select } from './Select'
@@ -241,7 +242,7 @@ export function VocabularyWorkspace({ initial, client, samples, startInReview }:
           else if (id !== s.page) go(id as Screen | 'logout')
         }}
         search={
-          s.page === 'add'
+          s.page === 'add' || s.page === 'import'
             ? undefined
             : {
                 value: query,
@@ -260,7 +261,15 @@ export function VocabularyWorkspace({ initial, client, samples, startInReview }:
             </Button>
           </View>
         )}
-        {s.page === 'add' ? editor : review ? <ReviewQueue store={store} /> : list}
+        {s.page === 'add' ? (
+          editor
+        ) : s.page === 'import' ? (
+          <ImportFiles store={store} />
+        ) : review ? (
+          <ReviewQueue store={store} />
+        ) : (
+          list
+        )}
       </AdminLayout>
     </KeyboardAvoidingView>
   )

@@ -41,6 +41,27 @@ app.use(['/vocabulary', '/review'], admin, express.json({ limit: '2mb' }));
 app.get('/review', list(true));
 app.get('/review/:id', detail(true));
 app.post('/vocabulary', write());
+app.post(
+  '/vocabulary/import/check',
+  route(async (req, res) => {
+    const names = req.body?.filenames;
+    check(
+      Array.isArray(names) &&
+        names.length <= 500 &&
+        names.every((n) => typeof n === 'string' && n.length <= 244),
+      'Invalid filenames',
+    );
+    const { rows } = await pool.query(
+      `SELECT entry_id AS id,filename,xmin::text AS version
+ FROM vocabulary_revisions WHERE filename=ANY($1::text[]) AND status IN ('pending','approved')
+ ORDER BY status`,
+      [names],
+    );
+    res.json(rows);
+  }),
+);
+app.post('/vocabulary/import', write(false, true));
+app.post('/vocabulary/:id/import', write(false, true));
 app.put('/vocabulary/:id', write());
 app.post('/vocabulary/:id/approve', write(true));
 app.post(

@@ -1,12 +1,12 @@
 import { check, route, transaction, uuid } from './core';
 import { inspect, syncEntry } from './storage';
 import { current, save } from './repository';
-export function write(approval = false) {
+export function write(approval = false, importing = false) {
   return route(async (req, res) => {
     const body = req.body ?? {};
     check(typeof body === 'object' && !Array.isArray(body), 'Invalid request');
     const create = !req.params.id;
-    const approve = approval || (create && body.approve === true);
+    const approve = approval || (!importing && create && body.approve === true);
     if (!approval) check(typeof body.markdown === 'string', 'Markdown is required');
     const result = await transaction(async (db) => {
       const id = create
@@ -21,7 +21,13 @@ export function write(approval = false) {
         );
         check(body.version === old.version, 'Reload the latest revision before saving', 409);
       }
-      const row = await save(db, id, body, res.locals.admin, approve, old);
+      const row = await save(db, id, body, res.locals.admin, approve, old, importing);
+      if (importing && old)
+        check(
+          row.filename === old.filename,
+          'The entry has been renamed. Review it before replacing.',
+          409,
+        );
       const target = row.initial + '/' + row.filename;
       await inspect(db, id, target);
       await db.query(

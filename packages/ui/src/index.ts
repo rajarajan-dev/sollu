@@ -37,3 +37,5 @@ export { MarkdownToolbar, MarkdownEditor, MarkdownPreview } from './MarkdownEdit
 export { AddVocabulary, VocabularyWorkspace } from './AddVocabulary'
 export {VocabularyLibrary} from './VocabularyLibrary'
 export { ReviewQueue } from './ReviewQueue'
+
+export { ImportFiles } from './ImportFiles'

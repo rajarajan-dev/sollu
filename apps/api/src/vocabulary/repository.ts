@@ -17,6 +17,7 @@ export async function save(
   actor: string | null,
   approve: boolean,
   previous?: Record<string, unknown>,
+  importing = false,
 ) {
   const markdown = body.markdown ?? previous?.markdown;
   const { word, filename } = wordInfo(markdown, body.word ?? previous?.word);
@@ -72,7 +73,7 @@ export async function save(
     part,
     forms,
     unchanged ? previous.created_by : actor,
-    unchanged ? previous.source : actor ? 'app' : 'file',
+    unchanged ? previous.source : importing ? 'import' : actor ? 'app' : 'file',
   ];
   const pending = previous?.status === 'pending';
   const row = (

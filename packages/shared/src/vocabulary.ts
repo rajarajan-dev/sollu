@@ -1,5 +1,5 @@
 import { filters, info, samplePage, type Filters } from './catalog'
-import { type Draft, editorState, startEditor, isDirty } from './editor'
+import { type Draft, identify, editorState, startEditor, isDirty } from './editor'
 
 type Row = {
   version?: string
@@ -13,7 +13,25 @@ type Row = {
 type Revision = Row & { version: string; markdown: string }
 type Result = Row & { version: string; syncState: string }
 type Action = Parameters<typeof editorState>[1]
+export type MarkdownFile = { name: string; size?: number | null; text: () => Promise<string> }
+type Match = { id: string; version?: string; filename: string }
+type Candidate = {
+  name: string
+  word: string
+  filename: string
+  markdown: string
+  existing?: Match
+  repeated: boolean
+}
+const emptyImport = () => ({
+  files: [] as Candidate[],
+  errors: [] as string[],
+  selected: 0,
+  replace: false,
+  progress: '',
+})
 type Snapshot = ReturnType<typeof startEditor> & {
+  batch: ReturnType<typeof emptyImport>
   checked: Draft[]
   reviewError: string
   filters: Filters
@@ -49,6 +67,7 @@ export class VocabularyClient {
     this.base = base
     this.state = {
       ...startEditor(initial),
+      batch: emptyImport(),
       ...(startInReview ? { page: 'review' as const } : {}),
       checked: [],
       reviewError: '',
@@ -131,7 +150,7 @@ export class VocabularyClient {
           ? 'Signed back in. Your work is still here. Please retry the action.'
           : '',
     })
-    if (this.state.page !== 'add') await this.load()
+    if (this.state.page !== 'import' && this.state.page !== 'add') await this.load()
   }
   logout = async () => {
     if (this.state.busy) return
@@ -158,9 +177,10 @@ export class VocabularyClient {
       reviewError: '',
       notice: '',
       pageNumber: 1,
-      loading: !!this.base && this.state.page !== 'add',
+      loading: !!this.base && this.state.page !== 'import' && this.state.page !== 'add',
     })
-    if (this.base && this.state.page !== 'add') this.timer = setTimeout(() => void this.load(), 250)
+    if (this.base && this.state.page !== 'import' && this.state.page !== 'add')
+      this.timer = setTimeout(() => void this.load(), 250)
   }
   filter = (patch: Partial<Filters>) => {
     if (this.state.busy) return
@@ -171,7 +191,7 @@ export class VocabularyClient {
     this.invalidate()
     const seq = this.sequence
     const { page, query } = this.state
-    if (page === 'add' || this.state.busy) return
+    if (page === 'import' || page === 'add' || this.state.busy) return
     if (!this.base) {
       this.update({ pageNumber })
       return
@@ -228,6 +248,124 @@ export class VocabularyClient {
           s.query,
           s.pageNumber
         )
+  }
+  selectFiles = async (files: MarkdownFile[]) => {
+    if (this.state.busy || this.state.page !== 'import' || !files.length) return
+    const batch = emptyImport()
+    batch.selected = files.length
+    this.update({
+      busy: true,
+      error: '',
+      notice: '',
+      batch: { ...emptyImport(), progress: 'Checking files…' },
+    })
+    try {
+      const seen = new Set<string>()
+      for (const file of files) {
+        try {
+          if (!/\.md$/i.test(file.name)) throw new Error('Choose a .md file')
+          if ((file.size ?? 0) > 2097152) throw new Error('Larger than 2 MiB')
+          const markdown = (await file.text()).replace(/^﻿/, '')
+          if (!markdown.trim() || markdown.includes('\0'))
+            throw new Error('Empty or invalid Markdown')
+          const { word, filename } = identify(markdown, file.name.slice(0, -3))
+          if (!filename || word.length > 200) throw new Error('Invalid word name')
+          batch.files.push({
+            name: file.name,
+            word,
+            filename,
+            markdown,
+            repeated: seen.has(filename),
+          })
+          seen.add(filename)
+        } catch (e) {
+          batch.errors.push(file.name + ' — ' + message(e))
+        }
+      }
+      const names = [...seen]
+      const matches = new Map<string, Match>()
+      for (let i = 0; i < names.length; i += 500) {
+        const found = this.base
+          ? await this.request<Match[]>('/vocabulary/import/check', 'POST', {
+              filenames: names.slice(i, i + 500),
+            })
+          : [...this.state.pending, ...this.state.published].map(info)
+        for (const m of found) if (!matches.has(m.filename)) matches.set(m.filename, m)
+      }
+      for (const f of batch.files) f.existing = matches.get(f.filename)
+      this.update({ batch, busy: false })
+    } catch (e) {
+      this.update({ busy: false, batch: emptyImport(), error: message(e) })
+    }
+  }
+  setReplace = (replace: boolean) => {
+    if (!this.state.busy) this.update({ batch: { ...this.state.batch, replace } })
+  }
+  importPlan = () => {
+    const { files, replace } = this.state.batch
+    return {
+      duplicates: files.filter((f) => f.repeated || f.existing),
+      ready: files.filter((f) => !f.repeated && (replace || !f.existing)),
+    }
+  }
+  importSummary = () => {
+    const { batch } = this.state
+    const { duplicates, ready } = this.importPlan()
+    const plural = (n: number, label: string) => n + ' ' + label + (n === 1 ? '' : 's')
+    return {
+      selected: plural(batch.selected, 'file') + ' selected',
+      duplicateCount: plural(duplicates.length, 'duplicate') + ' found',
+      names: duplicates.map((f) => f.name).join('  •  '),
+      repeated: duplicates.some((f) => f.repeated),
+      action: 'Import ' + plural(ready.length, 'file'),
+      disabled: !ready.length || this.state.busy,
+    }
+  }
+  importFiles = async () => {
+    const { batch, page, busy } = this.state
+    const { ready } = this.importPlan()
+    if (busy || page !== 'import' || !ready.length) return
+    this.update({ busy: true, error: '', notice: '' })
+    const errors = [...batch.errors]
+    let count = 0
+    for (const [index, f] of ready.entries()) {
+      this.update({
+        batch: { ...batch, progress: 'Importing ' + (index + 1) + ' of ' + ready.length + '…' },
+      })
+      try {
+        if (this.base) {
+          const result = await this.request<Result>(
+            '/vocabulary/' + (f.existing ? f.existing.id + '/' : '') + 'import',
+            'POST',
+            { markdown: f.markdown, word: f.word, version: f.existing?.version }
+          )
+          if (result.syncState !== 'synced') {
+            this.syncStatus(result.id, result.syncState)
+            errors.push(f.name + ' — Check file sync')
+          }
+        } else {
+          const draft: Draft = {
+            name: f.word,
+            text: f.markdown,
+            id: f.existing?.id ?? f.filename,
+            status: 'pending',
+            updatedAt: new Date().toISOString(),
+          }
+          this.update({
+            pending: [draft, ...this.state.pending.filter((d) => info(d).filename !== f.filename)],
+          })
+        }
+        count++
+      } catch (e) {
+        errors.push(f.name + ' — ' + message(e))
+        if (this.base && !this.token) break
+      }
+    }
+    this.update({
+      busy: false,
+      batch: { ...emptyImport(), errors },
+      notice: count + ' of ' + ready.length + ' imported for review.',
+    })
   }
   toggleReview = (row: Draft, checked: boolean) => {
     if (this.state.busy || this.state.loading) return
@@ -347,7 +485,15 @@ export class VocabularyClient {
         preview: undefined,
         checked: [],
         reviewError: '',
-        origin: action.go === 'add' ? (s.page === 'review' ? 'review' : 'library') : action.go,
+        batch: emptyImport(),
+        origin:
+          action.go === 'import'
+            ? 'library'
+            : action.go === 'add'
+              ? s.page === 'review'
+                ? 'review'
+                : 'library'
+              : action.go,
         ...(draft || (s.page === 'add' && action.go === s.origin && !query)
           ? {}
           : { query, pageNumber: 1, filters: { ...filters, pageSize: s.filters.pageSize } }),

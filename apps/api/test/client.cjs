@@ -167,6 +167,47 @@ async function run() {
     await web.dispatch({ go: 'library' }, 'Queue ');
     assert.equal(web.snapshot().total, 3);
     assert.ok(web.snapshot().published.every((d) => d.status === 'approved'));
+    const file = (name, content) => ({ name, text: async () => content });
+    await web.dispatch({ go: 'import' });
+    await web.selectFiles([
+      file('incoming.md', '# Queue alpha\n\nReplacement'),
+      file('first.MD', 'No heading'),
+      file('again.md', '# First'),
+      file('extra.md', '# Extra'),
+      file('skip.txt', 'No'),
+      file('empty.md', ''),
+    ]);
+    assert.equal(web.snapshot().batch.errors.length, 2);
+    assert.equal(web.importPlan().duplicates.length, 2);
+    assert.equal(web.importSummary().action, 'Import 2 files');
+    await web.importFiles();
+    assert.equal(web.snapshot().notice, '2 of 2 imported for review.');
+    assert.equal(await readFile(root + '/F/first.md', 'utf8'), 'No heading');
+    await mobile.dispatch({ go: 'review' }, 'Queue alpha');
+    assert.equal(mobile.queue().total, 0);
+    const replacements = [
+      file('alpha.md', '# Queue alpha\n\nReplacement'),
+      file('first.md', '# First\n\nEdited'),
+    ];
+    for (const client of [web, mobile]) {
+      await client.dispatch({ go: 'import' });
+      await client.selectFiles(replacements);
+      assert.equal(client.importPlan().ready.length, 0);
+      client.setReplace(true);
+      assert.equal(client.importPlan().ready.length, 2);
+    }
+    await mobile.importFiles();
+    assert.equal(mobile.snapshot().notice, '2 of 2 imported for review.');
+    await web.importFiles();
+    assert.equal(web.snapshot().batch.errors.length, 2);
+    assert.equal(await readFile(root + '/F/first.md', 'utf8'), '# First\n\nEdited');
+    const imported = await pool.query(
+      "SELECT status,source,markdown FROM vocabulary_revisions WHERE word='Queue alpha' ORDER BY status",
+    );
+    assert.equal(imported.rows[0].source, 'import');
+    assert.equal(imported.rows[0].status, 'pending');
+    assert.equal(imported.rows[1].status, 'approved');
+    assert.doesNotMatch(imported.rows[1].markdown, /Replacement/);
     await web.logout();
     assert.equal(web.account(), '');
     await mobile.logout();

@@ -117,12 +117,12 @@ export type Draft = {
   name: string
 }
 export const blank: Draft = { text: '', name: '' }
-export type Screen = 'library' | 'add' | 'review'
+export type Screen = 'library' | 'add' | 'review' | 'import'
 export const sections = [
   { id: 'dashboard', label: 'Dashboard', disabled: true },
   { id: 'library', label: 'Vocabulary Library' },
   { id: 'add', label: 'Add Vocabulary' },
-  { id: 'import', label: 'Import Files', disabled: true },
+  { id: 'import', label: 'Import Files' },
   { id: 'review', label: 'Review Queue' },
   { id: 'settings', label: 'Settings', disabled: true },
 ]
