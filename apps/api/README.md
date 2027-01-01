@@ -4,7 +4,7 @@
 
 Use Node 22 and PostgreSQL 15. From the repository root run `bash database/tests/isolated.sh --api` to build and exercise the HTTP routes against a disposable PostgreSQL cluster and Markdown directory.
 
-For a persistent instance, apply the SQL files under `database/migrations` in numerical order, once each. Existing 001 databases need only `002_dashboard.sql`. In apps/api copy any missing settings from .env.example into .env.development. Set VOCABULARY_ROOT to an existing, dedicated absolute directory owned by the server user. Use a private local filesystem. No client-supplied paths are used.
+For a persistent instance, apply the SQL files under `database/migrations` in numerical order, once each. Existing databases through 002 need `003_storage.sql`. In apps/api copy any missing settings from .env.example into .env.development. Set VOCABULARY_ROOT to an existing, dedicated absolute directory owned by the server user. Use a private local filesystem. No client-supplied paths are used.
 
 From apps/api run `pnpm run build`. To create the first admin, provide ADMIN_EMAIL and ADMIN_PASSWORD through the environment for one invocation of `node --env-file=.env.development dist/auth.js`. Use a unique password of at least 12 characters. Remove those variables afterwards. The script never replaces an existing admin. Start with `node --env-file=.env.development dist/index.js`.
 
@@ -60,3 +60,9 @@ Use the stable entry id in URLs. Echo the opaque version from the latest pending
 One editable file per entry lives under its initial, for example B/break-the-ice.md. The database transaction commits before the file export. Inspect syncState even after a successful request. An approved revision can be visible while its file needs a retry. Retry sync rather than repeating creation.
 
 Startup and periodic scans check tracked files only. SYNC_INTERVAL_SECONDS defaults to 300. Zero disables periodic scans. Disk changes become pending. Missing files do not delete database entries. Conflicting copies are retained for manual comparison. Back up both before reconciling them. The filesystem and PostgreSQL cannot commit atomically. Avoid simultaneous external writes during export. New untracked files, manual file moves and a conflict resolution UI are outside this API.
+
+## Changing vocabulary storage
+
+Settings → Change folder accepts a single new or empty directory name on the API host. The parent defaults to the parent of VOCABULARY_ROOT. Set VOCABULARY_STORAGE_PARENT to an existing private absolute directory and restart the API to allow a different location. All API instances must share the database, configuration and filesystem. The workspace_storage row takes precedence over the initial root after a successful change.
+
+Pause direct edits until copying finishes. The server copies visible .md files in A–Z and Other, including untracked Markdown. It rejects unresolved sync states, missing files, linked Markdown and changed tracked content. It verifies source and destination hashes before committing the switch. Original files stay in place. Unrelated files stay in the original directory. If interrupted, refresh usage to confirm the active path. A partial copy may remain in the destination. Use a fresh empty folder to retry. The database and revision history remain in PostgreSQL.

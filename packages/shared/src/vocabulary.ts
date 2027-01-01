@@ -68,7 +68,12 @@ export const metrics = [
   ['pending', 'Pending review'],
   ['drafts', 'Drafts'],
 ] as const
+export function destination(parent: string, name: string) {
+  if (!/^[\p{L}\p{N}_-][\p{L}\p{M}\p{N}_ .-]{0,119}$/u.test(name) || name !== name.trim()) return ''
+  return parent + '/' + name
+}
 export type StorageUsage = {
+  parent: string
   directory: string
   files: number
   bytes: number
@@ -94,6 +99,7 @@ export function usageLabel({ files, bytes }: { files: number; bytes: number }) {
 }
 type Snapshot = ReturnType<typeof startEditor> & {
   storage?: StorageUsage
+  migrationError?: string
   dashboard?: DashboardData
   batch: ReturnType<typeof emptyImport>
   checked: Draft[]
@@ -133,6 +139,7 @@ export class VocabularyClient {
       ...startEditor(initial),
       dashboard: undefined,
       storage: undefined,
+      migrationError: undefined,
       ...(base && initial === undefined ? { page: 'dashboard' as const } : {}),
       batch: emptyImport(),
       ...(startInReview ? { page: 'review' as const } : {}),
@@ -168,7 +175,8 @@ export class VocabularyClient {
   private async request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
     const token = this.token
     const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 30000)
+    const migrating = path === '/admin/settings/storage' && method === 'POST'
+    const timeout = setTimeout(() => controller.abort(), migrating ? 1800000 : 30000)
     try {
       const response = await fetch(this.base!.replace(/\/+$/, '') + path, {
         method,
@@ -272,7 +280,7 @@ export class VocabularyClient {
     try {
       if (page === 'settings') {
         const storage = await this.request<StorageUsage>('/admin/settings/storage')
-        if (seq === this.sequence) this.update({ storage, loading: false })
+        if (seq === this.sequence) this.update({ storage, migrationError: '', loading: false })
         return
       }
       if (page === 'dashboard') {
@@ -319,11 +327,39 @@ export class VocabularyClient {
         this.update({ loading: false, error: message(e), pending: [], published: [], total: 0 })
     }
   }
+  changeFolder = async (folder: string) => {
+    const data = this.storageData()
+    if (!data || this.state.busy || this.state.loading || this.state.page !== 'settings')
+      return false
+    const directory = destination(data.parent, folder)
+    if (!directory || directory === data.directory) return false
+    this.update({ busy: true, migrationError: '', notice: '' })
+    try {
+      const result = this.base
+        ? await this.request<{ directory: string; parent: string }>(
+            '/admin/settings/storage',
+            'POST',
+            { source: data.directory, parent: data.parent, folder }
+          )
+        : { directory, parent: data.parent }
+      this.update({
+        storage: { ...data, ...result },
+        busy: false,
+        notice: 'Storage folder changed. Original files were kept in ' + data.directory,
+      })
+      if (this.base) await this.load()
+      return true
+    } catch (e) {
+      this.update({ busy: false, migrationError: message(e) })
+      return false
+    }
+  }
   storageData(): StorageUsage | undefined {
-    if (this.base) return this.state.storage
+    if (this.base || this.state.storage) return this.state.storage
     const full = this.state.published.length + this.state.pending.length > 0
     return {
       directory: '~/Documents/Sollu',
+      parent: '~/Documents',
       files: full ? 86420 : 0,
       bytes: full ? 1420000000 : 0,
       folders: full
@@ -612,6 +648,7 @@ export class VocabularyClient {
       }
       this.update({
         ...editorState(s, { go: action.go, draft }),
+        migrationError: '',
         preview: undefined,
         checked: [],
         reviewError: '',

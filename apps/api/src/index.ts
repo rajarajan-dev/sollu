@@ -1,3 +1,4 @@
+import { migrateStorage } from './vocabulary/migrate';
 import express, { ErrorRequestHandler } from 'express';
 import cors from 'cors';
 import { router as healthRouter } from './routes/health';
@@ -19,6 +20,19 @@ app.get(
   admin,
   route(async (_req, res) => {
     res.set('Cache-Control', 'no-store').json(await storageUsage());
+  }),
+);
+app.post(
+  '/admin/settings/storage',
+  admin,
+  express.json({ limit: '8kb' }),
+  route(async (req, res) => {
+    const { directory, parent } = await migrateStorage(
+      req.body?.source,
+      req.body?.parent,
+      req.body?.folder,
+    );
+    res.json({ directory, parent });
   }),
 );
 app.get('/admin/dashboard', admin, dashboard);
@@ -99,6 +113,10 @@ const handleError: ErrorRequestHandler = (err, _req, res, next) => {
   }
   if (err instanceof Problem) {
     res.status(err.status).json({ error: err.message });
+    return;
+  }
+  if (err.code === '55P03') {
+    res.status(409).json({ error: 'Storage is busy. Retry after the current operation finishes.' });
     return;
   }
   if (err.code === '23505') {

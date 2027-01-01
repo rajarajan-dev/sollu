@@ -17,17 +17,28 @@ import { pool } from '../db';
 import { check, hash, maxBytes, Problem, transaction } from './core';
 import { current, save } from './repository';
 
-async function storageRoot() {
-  const root = process.env.VOCABULARY_ROOT;
+export async function storageRoot(db?: PoolClient, exclusive = false) {
+  const lock = db ? (exclusive ? ' FOR UPDATE NOWAIT' : ' FOR SHARE NOWAIT') : '';
+  const result = await (db ?? pool).query(
+    'SELECT directory FROM workspace_storage WHERE singleton' + lock,
+  );
+  check(result.rowCount === 1, 'Missing workspace storage configuration', 503);
+  const root: string = result.rows[0].directory ?? process.env.VOCABULARY_ROOT;
   check(root && path.isAbsolute(root), 'Configure an absolute VOCABULARY_ROOT', 503);
   const base = await realpath(root);
   check(base !== path.parse(base).root, 'Use a dedicated vocabulary directory', 503);
   return base;
 }
 
-async function resolveFile(relative: string) {
+export async function storageParent() {
+  const root = process.env.VOCABULARY_ROOT;
+  check(root && path.isAbsolute(root), 'Configure VOCABULARY_ROOT', 503);
+  const parent = process.env.VOCABULARY_STORAGE_PARENT || path.dirname(root);
+  check(path.isAbsolute(parent), 'Configure an absolute storage parent', 503);
+  return realpath(parent);
+}
+async function resolveFile(base: string, relative: string) {
   check(/^([A-Z]|Other)\/[^./\\][^/\\]*\.md$/.test(relative), 'Unsafe file path', 409);
-  const base = await storageRoot();
   const folder = path.join(base, path.dirname(relative));
   try {
     await mkdir(folder, { mode: 0o700 });
@@ -38,7 +49,7 @@ async function resolveFile(relative: string) {
   check(stat.isDirectory() && !stat.isSymbolicLink(), 'Unsafe folder', 409);
   return path.join(folder, path.basename(relative));
 }
-async function readDisk(file: string) {
+export async function readDisk(file: string) {
   try {
     const handle = await open(
       file,
@@ -69,9 +80,10 @@ async function tracking(db: PoolClient, id: string) {
     .rows[0];
 }
 export async function inspect(db: PoolClient, id: string, target: string) {
+  const base = await storageRoot(db);
   const f = await tracking(db, id);
   if (f) {
-    const text = await readDisk(await resolveFile(f.relative_path));
+    const text = await readDisk(await resolveFile(base, f.relative_path));
     check(
       text !== null && hash(text) === f.last_synced_hash && f.sync_state === 'synced',
       'File changed or unavailable. Sync before saving.',
@@ -84,7 +96,7 @@ export async function inspect(db: PoolClient, id: string, target: string) {
       [target, id],
     );
     check(
-      !existing.rowCount && (await readDisk(await resolveFile(target))) === null,
+      !existing.rowCount && (await readDisk(await resolveFile(base, target))) === null,
       'Filename already exists',
       409,
     );
@@ -119,11 +131,12 @@ async function mark(db: PoolClient, id: string, state: string, error?: string) {
 export async function syncEntry(id: string) {
   return transaction(async (db) => {
     const row = await current(db, id);
+    const base = await storageRoot(db);
     const f = await tracking(db, id);
     check(row && f, 'No tracked file', 404);
     await db.query('SAVEPOINT sync_file');
     try {
-      const file = await resolveFile(f.relative_path);
+      const file = await resolveFile(base, f.relative_path);
       const disk = await readDisk(file);
       const digest = disk === null ? null : hash(disk);
       if (
@@ -141,7 +154,7 @@ export async function syncEntry(id: string) {
         (f.sync_state === 'error' && f.last_synced_hash !== hash(content));
       if (writing) {
         const target = row.initial + '/' + row.filename;
-        const dest = await resolveFile(target);
+        const dest = await resolveFile(base, target);
         if (digest !== f.last_synced_hash && disk !== content) return mark(db, id, 'conflict');
         if (dest !== file) {
           const reserved = await db.query(
@@ -196,12 +209,13 @@ export async function scan() {
         [after],
       );
       if (!rows.length) return;
+      const base = await storageRoot();
       for (const row of rows) {
         after = row.entry_id;
         // Most files are unchanged. Avoid a transaction and a Markdown query for each one.
         if (row.sync_state === 'synced') {
           try {
-            const text = await readDisk(await resolveFile(row.relative_path));
+            const text = await readDisk(await resolveFile(base, row.relative_path));
             if (text !== null && hash(text) === row.last_synced_hash) continue;
           } catch {
             // Recheck under lock and persist the specific file state below.
@@ -247,7 +261,7 @@ export async function storageUsage() {
       bytes += folder.bytes;
     }
     folders.sort((a, b) => a.name.localeCompare(b.name));
-    return { directory, files, bytes, folders, largest };
+    return { directory, parent: await storageParent(), files, bytes, folders, largest };
   } catch (error) {
     if (error instanceof Problem) throw error;
     throw new Problem(
