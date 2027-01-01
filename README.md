@@ -8,4 +8,4 @@ Use Node 22 and pnpm 11. Run `pnpm install`. Copy each app’s `.env.example` to
 - The API exposes only GET /health at http://localhost:3000/health.
 - Mobile starts through Expo.
 - packages contains TypeScript configuration and empty shared and UI packages.
-- database has empty migrations and seeds directories. No tables are required.
+- [Database migrations and isolated tests](database/README.md) cover the vocabulary schema.
