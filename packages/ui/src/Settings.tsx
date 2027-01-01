@@ -1,14 +1,41 @@
 import { useState, useSyncExternalStore } from 'react'
-import { destination, fileSize, usageLabel, type VocabularyClient } from '@repo/shared/vocabulary'
+import {
+  backupLabel,
+  restoreWarning,
+  destination,
+  fileSize,
+  usageLabel,
+  type VocabularyClient,
+} from '@repo/shared/vocabulary'
 import { TextField } from './TextField'
 import { Button } from './Button'
 import { PageHeader } from './AdminLayout'
 export function Settings({ store }: { store: VocabularyClient }) {
-  const { loading, error, busy, notice, migrationError } = useSyncExternalStore(
-    store.subscribe,
-    store.snapshot
-  )
+  const {
+    loading,
+    error,
+    busy,
+    notice,
+    migrationError,
+    backups,
+    backupError,
+    backupNotice,
+    operation,
+  } = useSyncExternalStore(store.subscribe, store.snapshot)
   const data = store.storageData()
+  const [history, setHistory] = useState(false)
+  const [selected, select] = useState('')
+  const chosen = backups.find((b) => b.id === selected)
+  function cancelRestore() {
+    setHistory(false)
+    select('')
+  }
+  async function restore() {
+    if (chosen && (await store.saveBackup(chosen))) cancelRestore()
+  }
+  const last = backups[0]
+    ? 'Last backup ' + new Date(backups[0].createdAt).toLocaleString()
+    : 'No backups yet'
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [folder, setFolder] = useState('')
@@ -62,7 +89,7 @@ export function Settings({ store }: { store: VocabularyClient }) {
                   compact
                   size="medium"
                   className="!bg-background !text-ink !border-transparent sm:min-w-[184px]"
-                  disabled={editing}
+                  disabled={editing || busy || history}
                   onClick={() => setEditing(true)}
                 >
                   Change folder
@@ -162,6 +189,77 @@ export function Settings({ store }: { store: VocabularyClient }) {
                     </>
                   )}
                 </div>
+              )}
+            </section>
+            <section className={card}>
+              <div className={row}>
+                <div>
+                  <h2 className={title}>Backups</h2>
+                  <p>{last}</p>
+                </div>
+                {!history && (
+                  <div className="flex flex-wrap gap-4">
+                    <Button
+                      variant="outline"
+                      compact
+                      size="medium"
+                      className="!bg-background !text-ink !border-transparent sm:min-w-[160px]"
+                      disabled={busy || editing || !backups.length}
+                      onClick={() => setHistory(true)}
+                    >
+                      Restore
+                    </Button>
+                    <Button
+                      variant="outline"
+                      compact
+                      size="medium"
+                      className="!bg-background !text-ink !border-transparent sm:min-w-[184px]"
+                      disabled={busy || editing}
+                      onClick={() => store.saveBackup()}
+                    >
+                      {operation === 'backup' ? 'Backing up…' : 'Back up now'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+              {history && (
+                <div className="mt-4 space-y-4 border-t border-border pt-5">
+                  <fieldset className="max-h-64 overflow-auto">
+                    <legend className="font-button text-ink">Choose a backup</legend>
+                    {backups.map((b) => (
+                      <label className="flex gap-3 py-3 cursor-pointer" key={b.id}>
+                        <input
+                          type="radio"
+                          name="snapshot"
+                          className="accent-primary"
+                          disabled={busy}
+                          checked={b.id === selected}
+                          onChange={() => select(b.id)}
+                        />
+                        {backupLabel(b)}
+                      </label>
+                    ))}
+                  </fieldset>
+                  {chosen && <p className="text-ink">{restoreWarning}</p>}
+                  <div className="flex flex-wrap gap-3">
+                    <Button variant="outline" disabled={busy} onClick={cancelRestore}>
+                      Cancel
+                    </Button>
+                    <Button disabled={busy || !chosen} onClick={restore}>
+                      {operation === 'restore' ? 'Restoring…' : 'Confirm restore'}
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {backupError && (
+                <p role="alert" className="text-error mt-3">
+                  {backupError}
+                </p>
+              )}
+              {backupNotice && !history && (
+                <p role="status" className="text-success mt-3">
+                  {backupNotice}
+                </p>
               )}
             </section>
           </>

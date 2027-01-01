@@ -4,7 +4,7 @@
 
 Use Node 22 and PostgreSQL 15. From the repository root run `bash database/tests/isolated.sh --api` to build and exercise the HTTP routes against a disposable PostgreSQL cluster and Markdown directory.
 
-For a persistent instance, apply the SQL files under `database/migrations` in numerical order, once each. Existing databases through 002 need `003_storage.sql`. In apps/api copy any missing settings from .env.example into .env.development. Set VOCABULARY_ROOT to an existing, dedicated absolute directory owned by the server user. Use a private local filesystem. No client-supplied paths are used.
+For a persistent instance, apply the SQL files under `database/migrations` in numerical order, once each. Existing databases through 003 need `004_backups.sql`. In apps/api copy any missing settings from .env.example into .env.development. Set VOCABULARY_ROOT to an existing, dedicated absolute directory owned by the server user. Use a private local filesystem. No client-supplied paths are used.
 
 From apps/api run `pnpm run build`. To create the first admin, provide ADMIN_EMAIL and ADMIN_PASSWORD through the environment for one invocation of `node --env-file=.env.development dist/auth.js`. Use a unique password of at least 12 characters. Remove those variables afterwards. The script never replaces an existing admin. Start with `node --env-file=.env.development dist/index.js`.
 
@@ -66,3 +66,11 @@ Startup and periodic scans check tracked files only. SYNC_INTERVAL_SECONDS defau
 Settings → Change folder accepts a single new or empty directory name on the API host. The parent defaults to the parent of VOCABULARY_ROOT. Set VOCABULARY_STORAGE_PARENT to an existing private absolute directory and restart the API to allow a different location. All API instances must share the database, configuration and filesystem. The workspace_storage row takes precedence over the initial root after a successful change.
 
 Pause direct edits until copying finishes. The server copies visible .md files in A–Z and Other, including untracked Markdown. It rejects unresolved sync states, missing files, linked Markdown and changed tracked content. It verifies source and destination hashes before committing the switch. Original files stay in place. Unrelated files stay in the original directory. If interrupted, refresh usage to confirm the active path. A partial copy may remain in the destination. Use a fresh empty folder to retry. The database and revision history remain in PostgreSQL.
+
+## Local recovery snapshots
+
+Admin GET and POST /admin/settings/backups list and create PostgreSQL snapshots. POST /admin/settings/backups/:id/restore restores a selected snapshot. Both writes require the current storage directory in the source field. Pause manual edits during either action.
+
+Each snapshot includes vocabulary entries, revisions, links, tracking metadata and visible Markdown in A–Z and Other, including untracked files. It excludes users, credentials, settings and other assets. Restoring creates a safety snapshot and writes a fresh Restored-* folder under the configured parent. The database switches only after verification. Old folders stay intact. Failed attempts may leave an unused folder. External edits remain subject to normal sync.
+
+These are local restore points. Keep independent database backups for disaster recovery. Snapshots accumulate in PostgreSQL without automatic expiry. Monitor disk capacity and test recovery before schema changes.

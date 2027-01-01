@@ -3,7 +3,7 @@ import path from 'node:path';
 import { check, hash, Problem, transaction } from './core';
 import { readDisk, storageParent, storageRoot } from './storage';
 
-async function* markdown(root: string) {
+export async function* markdown(root: string) {
   const dir = await opendir(root);
   for await (const entry of dir) {
     if (!/^([A-Z]|Other)$/.test(entry.name)) continue;
@@ -17,7 +17,7 @@ async function* markdown(root: string) {
   }
 }
 
-async function verify(root: string, expected: Map<string, string>) {
+export async function verify(root: string, expected: Map<string, string>) {
   let count = 0;
   for await (const relative of markdown(root)) {
     const text = await readDisk(path.join(root, relative));

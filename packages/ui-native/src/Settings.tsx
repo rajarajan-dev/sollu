@@ -1,15 +1,42 @@
-import { View, Text, ScrollView } from 'react-native'
+import { Pressable, View, Text, ScrollView } from 'react-native'
 import { useState, useSyncExternalStore } from 'react'
-import { destination, fileSize, usageLabel, type VocabularyClient } from '@repo/shared/vocabulary'
+import {
+  backupLabel,
+  restoreWarning,
+  destination,
+  fileSize,
+  usageLabel,
+  type VocabularyClient,
+} from '@repo/shared/vocabulary'
 import { TextField } from './TextField'
 import { Button } from './Button'
 import { PageHeader } from './AdminLayout'
 export function Settings({ store }: { store: VocabularyClient }) {
-  const { loading, error, busy, notice, migrationError } = useSyncExternalStore(
-    store.subscribe,
-    store.snapshot
-  )
+  const {
+    loading,
+    error,
+    busy,
+    notice,
+    migrationError,
+    backups,
+    backupError,
+    backupNotice,
+    operation,
+  } = useSyncExternalStore(store.subscribe, store.snapshot)
   const data = store.storageData()
+  const [history, setHistory] = useState(false)
+  const [selected, select] = useState('')
+  const chosen = backups.find((b) => b.id === selected)
+  function cancelRestore() {
+    setHistory(false)
+    select('')
+  }
+  async function restore() {
+    if (chosen && (await store.saveBackup(chosen))) cancelRestore()
+  }
+  const last = backups[0]
+    ? 'Last backup ' + new Date(backups[0].createdAt).toLocaleString()
+    : 'No backups yet'
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [folder, setFolder] = useState('')
@@ -59,7 +86,12 @@ export function Settings({ store }: { store: VocabularyClient }) {
                 {data.directory}
               </Text>
               {!editing ? (
-                <Button variant="outline" fullWidth onPress={() => setEditing(true)}>
+                <Button
+                  variant="outline"
+                  fullWidth
+                  disabled={busy || history}
+                  onPress={() => setEditing(true)}
+                >
                   Change folder
                 </Button>
               ) : (
@@ -133,6 +165,68 @@ export function Settings({ store }: { store: VocabularyClient }) {
                     ))}
                   </>
                 ))}
+            </View>
+            <View className={card}>
+              <Text className={title}>Backups</Text>
+              <Text className="font-field text-muted">{last}</Text>
+              {!history ? (
+                <>
+                  <Button
+                    fullWidth
+                    variant="outline"
+                    disabled={busy || editing || !backups.length}
+                    onPress={() => setHistory(true)}
+                  >
+                    Restore
+                  </Button>
+                  <Button
+                    fullWidth
+                    variant="outline"
+                    disabled={busy || editing}
+                    onPress={() => store.saveBackup()}
+                  >
+                    {operation === 'backup' ? 'Backing up…' : 'Back up now'}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Text className="font-button text-ink">Choose a backup</Text>
+                  {backups.map((b) => (
+                    <Pressable
+                      key={b.id}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: b.id === selected }}
+                      disabled={busy}
+                      onPress={() => select(b.id)}
+                      className="py-3"
+                    >
+                      <Text
+                        className={b.id === selected ? 'font-button text-primary' : 'text-muted'}
+                      >
+                        {b.id === selected ? '● ' : '○ '}
+                        {backupLabel(b)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                  {!!chosen && <Text className="text-ink">{restoreWarning}</Text>}
+                  <Button fullWidth disabled={busy || !chosen} onPress={restore}>
+                    {operation === 'restore' ? 'Restoring…' : 'Confirm restore'}
+                  </Button>
+                  <Button fullWidth variant="outline" disabled={busy} onPress={cancelRestore}>
+                    Cancel
+                  </Button>
+                </>
+              )}
+              {!!backupError && (
+                <Text accessibilityRole="alert" className="text-error">
+                  {backupError}
+                </Text>
+              )}
+              {!!backupNotice && !history && (
+                <Text accessibilityLiveRegion="polite" className="text-success">
+                  {backupNotice}
+                </Text>
+              )}
             </View>
           </>
         )}

@@ -1,3 +1,4 @@
+import { backups, backup } from './vocabulary/backups';
 import { migrateStorage } from './vocabulary/migrate';
 import express, { ErrorRequestHandler } from 'express';
 import cors from 'cors';
@@ -33,6 +34,29 @@ app.post(
       req.body?.folder,
     );
     res.json({ directory, parent });
+  }),
+);
+app.get(
+  '/admin/settings/backups',
+  admin,
+  route(async (_req, res) => {
+    res.set('Cache-Control', 'no-store').json(await backups());
+  }),
+);
+app.post(
+  '/admin/settings/backups',
+  admin,
+  express.json({ limit: '8kb' }),
+  route(async (req, res) => {
+    res.status(201).json(await backup(req.body?.source));
+  }),
+);
+app.post(
+  '/admin/settings/backups/:id/restore',
+  admin,
+  express.json({ limit: '8kb' }),
+  route(async (req, res) => {
+    res.json(await backup(req.body?.source, req.params.id));
   }),
 );
 app.get('/admin/dashboard', admin, dashboard);

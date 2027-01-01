@@ -97,7 +97,28 @@ export function usageLabel({ files, bytes }: { files: number; bytes: number }) {
     (files === 1 ? ' file' : ' files')
   )
 }
+export type Backup = {
+  id: string
+  createdAt: string
+  automatic: boolean
+  files: number
+  bytes: number
+}
+export function backupLabel(b: Backup) {
+  return (
+    new Date(b.createdAt).toLocaleString() +
+    ' · ' +
+    usageLabel(b) +
+    (b.automatic ? ' · Before restore' : '')
+  )
+}
+export const restoreWarning =
+  'This replaces the vocabulary library, drafts, revision history and Markdown files with the selected snapshot. Sollu will back up your current workspace first and switch to a new folder. The original folder will stay intact. Pause direct file edits until finished.'
 type Snapshot = ReturnType<typeof startEditor> & {
+  backups: Backup[]
+  backupNotice?: string
+  backupError?: string
+  operation?: 'backup' | 'restore'
   storage?: StorageUsage
   migrationError?: string
   dashboard?: DashboardData
@@ -138,6 +159,7 @@ export class VocabularyClient {
     this.state = {
       ...startEditor(initial),
       dashboard: undefined,
+      backups: [],
       storage: undefined,
       migrationError: undefined,
       ...(base && initial === undefined ? { page: 'dashboard' as const } : {}),
@@ -175,7 +197,7 @@ export class VocabularyClient {
   private async request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
     const token = this.token
     const controller = new AbortController()
-    const migrating = path === '/admin/settings/storage' && method === 'POST'
+    const migrating = path.startsWith('/admin/settings/') && method === 'POST'
     const timeout = setTimeout(() => controller.abort(), migrating ? 1800000 : 30000)
     try {
       const response = await fetch(this.base!.replace(/\/+$/, '') + path, {
@@ -279,8 +301,12 @@ export class VocabularyClient {
     this.update({ loading: true, error: '', pageNumber })
     try {
       if (page === 'settings') {
-        const storage = await this.request<StorageUsage>('/admin/settings/storage')
-        if (seq === this.sequence) this.update({ storage, migrationError: '', loading: false })
+        const [storage, backups] = await Promise.all([
+          this.request<StorageUsage>('/admin/settings/storage'),
+          this.request<Backup[]>('/admin/settings/backups'),
+        ])
+        if (seq === this.sequence)
+          this.update({ storage, backups, migrationError: '', loading: false })
         return
       }
       if (page === 'dashboard') {
@@ -325,6 +351,62 @@ export class VocabularyClient {
     } catch (e) {
       if (seq === this.sequence)
         this.update({ loading: false, error: message(e), pending: [], published: [], total: 0 })
+    }
+  }
+  saveBackup = async (restore?: Backup) => {
+    const data = this.storageData()
+    if (!data || this.state.busy || this.state.loading || this.state.page !== 'settings')
+      return false
+    this.update({
+      busy: true,
+      operation: restore ? 'restore' : 'backup',
+      backupNotice: '',
+      backupError: '',
+      notice: '',
+    })
+    try {
+      if (this.base) {
+        await this.request(
+          '/admin/settings/backups' + (restore ? '/' + restore.id + '/restore' : ''),
+          'POST',
+          { source: data.directory }
+        )
+      } else {
+        const createdAt = new Date().toISOString()
+        this.update({
+          backups: [
+            {
+              id: createdAt,
+              createdAt,
+              automatic: !!restore,
+              files: data.files,
+              bytes: data.bytes,
+            },
+            ...this.state.backups,
+          ],
+          storage: restore
+            ? {
+                ...data,
+                directory: data.parent + '/Restored-' + Date.now(),
+                files: restore.files,
+                bytes: restore.bytes,
+              }
+            : data,
+        })
+      }
+      this.update({
+        busy: false,
+        operation: undefined,
+        checked: [],
+        backupNotice: restore
+          ? 'Workspace restored. Your previous workspace is saved in backup history.'
+          : 'Backup created.',
+      })
+      if (this.base) await this.load()
+      return true
+    } catch (e) {
+      this.update({ busy: false, operation: undefined, backupError: message(e) })
+      return false
     }
   }
   changeFolder = async (folder: string) => {

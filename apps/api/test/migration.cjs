@@ -76,7 +76,45 @@ async function run() {
     await mobile.dispatch({ go: 'settings' });
     assert.equal(await mobile.changeFolder('Final'), true);
     assert.equal(await fs.readFile(parent + '/Final/A/apple.md', 'utf8'), '# Apple\nUpdated');
-    console.log('Storage migration checks passed');
+    const backups = base + '/admin/settings/backups';
+    assert.equal((await fetch(backups)).status, 401);
+    assert.equal((await fetch(backups, { method: 'POST' })).status, 401);
+    assert.equal(await mobile.saveBackup(), true, mobile.snapshot().backupError);
+    const first = mobile.snapshot().backups[0];
+    assert.equal(first.files, 3);
+    await save('# Cherry');
+    await web.dispatch({ go: 'settings' });
+    assert.equal(web.snapshot().backups[0].id, first.id);
+    assert.equal(await web.saveBackup(first), true, web.snapshot().backupError);
+    const restored = web.storageData().directory;
+    assert.notEqual(restored, parent + '/Final');
+    assert.equal(await fs.readFile(restored + '/A/another.md', 'utf8'), 'Extra');
+    assert.equal(await fs.readFile(restored + '/A/apple.md', 'utf8'), '# Apple\nUpdated');
+    await assert.rejects(fs.stat(restored + '/C/cherry.md'), { code: 'ENOENT' });
+    assert.equal(
+      (await pool.query("SELECT * FROM vocabulary_revisions WHERE word='Cherry'")).rowCount,
+      0,
+    );
+    const safety = web.snapshot().backups[0];
+    assert.equal(safety.automatic, true);
+    assert.equal(await mobile.saveBackup(first), false);
+    await mobile.load();
+    assert.equal(await mobile.saveBackup(safety), true, mobile.snapshot().backupError);
+    const active = mobile.storageData().directory;
+    assert.equal(await fs.readFile(active + '/C/cherry.md', 'utf8'), '# Cherry');
+    assert.equal(
+      (await pool.query("SELECT * FROM vocabulary_revisions WHERE word='Cherry'")).rowCount,
+      1,
+    );
+    await pool.query(
+      "UPDATE workspace_backup_items SET payload='null' WHERE backup_id=$1 AND kind='disk'",
+      [first.id],
+    );
+    assert.equal(await mobile.saveBackup(first), false);
+    assert.match(mobile.snapshot().backupError, /damaged/);
+    await mobile.load();
+    assert.equal(mobile.storageData().directory, active);
+    console.log('Storage migration and backup recovery checks passed');
   } finally {
     server.close();
     await pool.end();
