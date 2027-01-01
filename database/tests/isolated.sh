@@ -17,3 +17,14 @@ psql -X -v ON_ERROR_STOP=1 -f ../migrations/001_vocabulary.sql -f checks.sql
 if [[ "${1:-}" == --scale ]]; then
   psql -X -v ON_ERROR_STOP=1 -f scale.sql
 fi
+if [[ "${1:-}" == --api ]]; then
+  cd ../../apps/api
+  export DB_HOST="$PGHOST" DB_PORT="$PGPORT" DB_NAME="$PGDATABASE" DB_USER="$PGUSER"
+  export VOCABULARY_ROOT="$tmp/markdown" ADMIN_EMAIL=admin@example.test
+  ADMIN_PASSWORD=$(node -p "require('node:crypto').randomUUID()")
+  export ADMIN_PASSWORD
+  mkdir "$VOCABULARY_ROOT"
+  pnpm run build
+  node dist/auth.js
+  node test/vocabulary.cjs
+fi

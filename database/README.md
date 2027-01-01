@@ -16,4 +16,4 @@ Each run initializes a disposable cluster in a private temporary directory, disa
 - Lock the entry row when publishing. In one transaction archive the current approval, approve the pending revision with its admin and timestamp, and mark the tracked file for writing. Roll back on failure. Keep links with their specific revision. The API should validate expression and word types and publish only links between approved entries.
 - Reserve the case-insensitive relative path in vocabulary_files on first save. Use one editable file per entry. Resolve paths under the configured root in the backend, checking symlinks and comparing the last synced hash before writing. PostgreSQL retains the approved version while an edit awaits review.
 - For English titles the initial skips leading ASCII punctuation and whitespace. Numbers and non-English initials use Other. Browse approved rows ordered by lower(word), entry_id. Load Markdown only on detail requests.
-- File synchronization, authentication, conflict resolution and API routes are separate implementation steps.
+- See the [vocabulary API](../apps/api/README.md) for authentication, file synchronization and review routes.
