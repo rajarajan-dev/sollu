@@ -42,3 +42,27 @@ export const vocabulary = words.map((word, index) => ({
   modified: 'Dec ' + (24 - index) + ', 2026',
 }))
 export type SampleWord = (typeof vocabulary)[number]
+
+import { exampleMarkdown } from './editor.fixture'
+import type { Draft } from './editor'
+export const sampleLibrary: Draft[] = vocabulary.map((entry, i) => {
+  const name =
+    [
+      'Meticulous',
+      'Resilience',
+      'Elaborate',
+      'Nevertheless',
+      'Ambiguous',
+      'Benevolent',
+      'Candid',
+      'Diligent',
+    ][i] ?? entry.word
+  return {
+    name,
+    id: name.toLowerCase(),
+    text: i === 0 ? exampleMarkdown : '# ' + name + '\n\nExample entry for **' + name + '**.',
+    updatedAt: new Date(Date.UTC(2026, 11, 24 - i, 12)).toISOString(),
+    status: (['approved', 'pending', 'draft'] as const)[i % 3],
+    partOfSpeech: i === 1 ? 'noun' : i === 3 ? 'adverb' : 'adjective',
+  }
+})

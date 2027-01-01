@@ -14,7 +14,11 @@ export function write(approval = false) {
         : uuid(req.params.id);
       const old = create ? undefined : await current(db, id);
       if (old) {
-        check(!approval || old.status === 'pending', 'No pending revision', 409);
+        check(
+          !approval || old.status === 'pending' || typeof body.markdown === 'string',
+          'No pending revision',
+          409,
+        );
         check(body.version === old.version, 'Reload the latest revision before saving', 409);
       }
       const row = await save(db, id, body, res.locals.admin, approve, old);

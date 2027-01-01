@@ -1,10 +1,21 @@
-import { editorState, startEditor, isDirty } from './editor'
+import { filters, type Filters } from './catalog'
+import { type Draft, editorState, startEditor, isDirty } from './editor'
 
-type Row = { id: string; word: string; filename: string }
+type Row = {
+  id: string
+  word: string
+  filename: string
+  status: 'pending' | 'approved'
+  updatedAt: string
+  partOfSpeech: string | null
+}
 type Revision = Row & { version: string; markdown: string }
 type Result = Row & { version: string; syncState: string }
 type Action = Parameters<typeof editorState>[1]
 type Snapshot = ReturnType<typeof startEditor> & {
+  filters: Filters
+  preview?: { draft: Draft; source: boolean }
+  origin: 'library' | 'review'
   busy: boolean
   loading: boolean
   query: string
@@ -14,9 +25,8 @@ type Snapshot = ReturnType<typeof startEditor> & {
   syncId: string
   warning: string
 }
-export type WorkspaceProps = { initial?: string; client?: VocabularyClient }
+export type WorkspaceProps = { samples?: Draft[]; initial?: string; client?: VocabularyClient }
 
-const size = 20
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Unable to complete request')
 
 // A client belongs to one app session. Only Storybook omits the API URL.
@@ -27,10 +37,15 @@ export class VocabularyClient {
   private sequence = 0
   private timer?: ReturnType<typeof setTimeout>
   private readonly base?: string
-  constructor(base?: string, initial?: string) {
+  constructor(base?: string, initial?: string, samples: Draft[] = []) {
     this.base = base
     this.state = {
       ...startEditor(initial),
+      filters,
+      origin: 'library',
+      preview: undefined,
+      pending: samples.filter((d) => d.status !== 'approved'),
+      published: samples.filter((d) => d.status === 'approved'),
       busy: false,
       loading: false,
       query: '',
@@ -129,34 +144,87 @@ export class VocabularyClient {
     this.update({ query, pageNumber: 1, loading: !!this.base && this.state.page !== 'add' })
     if (this.base && this.state.page !== 'add') this.timer = setTimeout(() => void this.load(), 250)
   }
-  load = async (pageNumber = this.state.pageNumber) => {
+  filter = (patch: Partial<Filters>) => {
+    if (this.state.busy) return
+    this.update({ filters: { ...this.state.filters, ...patch } })
+    return this.load(1)
+  }
+  load = async (pageNumber = this.state.pageNumber): Promise<void> => {
     this.invalidate()
     const seq = this.sequence
     const { page, query } = this.state
-    if (!this.base || page === 'add') return
+    if (page === 'add' || this.state.busy) return
+    if (!this.base) {
+      this.update({ pageNumber })
+      return
+    }
     const review = page === 'review'
     this.update({ loading: true, error: '', pageNumber })
     try {
-      const path = review ? '/review' : '/vocabulary'
+      const path = review ? '/review' : '/admin/vocabulary'
+      const f = this.state.filters
+      const params = {
+        page: String(pageNumber),
+        pageSize: String(f.pageSize),
+        count: 'true',
+        q: query.trim(),
+        initial: f.letter === 'All' ? '' : f.letter,
+        partOfSpeech: f.part,
+        status: review ? '' : f.status,
+        sort: 'modified',
+        direction: f.direction,
+      }
       const { items, total } = await this.request<{ items: Row[]; total: number }>(
         path +
-          '?count=true&page=' +
-          pageNumber +
-          '&pageSize=' +
-          size +
-          '&q=' +
-          encodeURIComponent(query.trim())
+          '?' +
+          Object.entries(params)
+            .map(([key, value]) => key + '=' + encodeURIComponent(value))
+            .join('&')
       )
       if (seq !== this.sequence) return
-      const rows = items.map((r) => ({ id: r.id, name: r.word, text: '', filename: r.filename }))
+      if (pageNumber > 1 && !items.length)
+        return await this.load(Math.max(1, Math.ceil(total / f.pageSize)))
+      const rows = items.map((r) => ({
+        id: r.id,
+        name: r.word,
+        text: '',
+        filename: r.filename,
+        status: r.status,
+        updatedAt: r.updatedAt,
+        partOfSpeech: r.partOfSpeech ?? '',
+      }))
       this.update({ loading: false, total, ...(review ? { pending: rows } : { published: rows }) })
     } catch (e) {
       if (seq === this.sequence)
         this.update({ loading: false, error: message(e), pending: [], published: [], total: 0 })
     }
   }
-  get next() {
-    return this.state.pageNumber * size < this.state.total
+  closePreview = () => this.update({ preview: undefined })
+  private async detail(draft: Draft): Promise<Draft> {
+    if (!this.base || !draft.id) return draft
+    const r = await this.request<Revision>(
+      (draft.status === 'approved' ? '/vocabulary/' : '/review/') + draft.id
+    )
+    return {
+      id: r.id,
+      name: r.word,
+      text: r.markdown,
+      version: r.version,
+      status: r.status,
+      partOfSpeech: r.partOfSpeech ?? '',
+    }
+  }
+  open = async (draft: Draft, mode: 'preview' | 'source' | 'edit') => {
+    if (this.state.busy) return
+    if (mode === 'edit') return this.dispatch({ go: 'add', draft })
+    this.update({ busy: true, error: '' })
+    try {
+      this.update({ preview: { draft: await this.detail(draft), source: mode === 'source' } })
+    } catch (e) {
+      this.update({ error: message(e) })
+    } finally {
+      this.update({ busy: false })
+    }
   }
   dispatch = async (action: Action, query = '') => {
     const s = this.state
@@ -171,13 +239,7 @@ export class VocabularyClient {
       if (this.base && draft?.id) {
         this.update({ busy: true, error: '' })
         try {
-          const detail = await this.request<Revision>('/review/' + draft.id)
-          draft = {
-            id: detail.id,
-            name: detail.word,
-            text: detail.markdown,
-            version: detail.version,
-          }
+          draft = await this.detail(draft)
         } catch (e) {
           this.update({ busy: false, error: message(e) })
           return
@@ -185,20 +247,51 @@ export class VocabularyClient {
       }
       this.update({
         ...editorState(s, { go: action.go, draft }),
-        query,
-        pageNumber: 1,
+        preview: undefined,
+        origin: action.go === 'add' ? (s.page === 'review' ? 'review' : 'library') : action.go,
+        ...(draft || (s.page === 'add' && action.go === s.origin && !query)
+          ? {}
+          : { query, pageNumber: 1, filters: { ...filters, pageSize: s.filters.pageSize } }),
         busy: false,
         loading: false,
       })
       return this.load()
     }
+    if (!s.draft.name.trim()) {
+      this.update({ error: 'Enter a word name or a Markdown heading.' })
+      return
+    }
     if (!this.base) {
-      this.update({ ...editorState(s, action), query: '' })
+      const next = editorState(
+        { ...s, published: s.published.filter((d) => d !== s.saved) },
+        action
+      )
+      if (next.error) {
+        this.update({ error: next.error })
+        return
+      }
+      const updated: Draft = {
+        ...s.draft,
+        status: action.commit === 'approve' ? 'approved' : 'pending',
+        updatedAt: new Date().toISOString(),
+      }
+      const replace = (d: Draft) => (d === s.draft ? updated : d)
+      this.update({
+        ...next,
+        pending: next.pending.map(replace),
+        published: next.published.map(replace),
+        draft: replace(next.draft),
+        saved: replace(next.saved),
+        query: '',
+        filters,
+        pageNumber: 1,
+        origin: 'review',
+      })
       return
     }
     const { id, version, text, name } = s.draft
     const approve = action.commit === 'approve'
-    const content = { markdown: text, word: name }
+    const content = { markdown: text, word: name, partOfSpeech: s.draft.partOfSpeech || null }
     this.update({ busy: true, error: '', notice: '' })
     try {
       const result = await (id
@@ -206,16 +299,18 @@ export class VocabularyClient {
           ? this.request<Result>(
               '/vocabulary/' + id + '/approve',
               'POST',
-              isDirty(s) ? { version, ...content } : { version }
+              isDirty(s) || s.draft.status === 'approved' ? { version, ...content } : { version }
             )
           : this.request<Result>('/vocabulary/' + id, 'PUT', { ...content, version })
         : this.request<Result>('/vocabulary', 'POST', { ...content, approve }))
-      const draft = { ...s.draft, id: result.id, version: result.version }
+      const draft: Draft = { ...s.draft, status: 'pending', id: result.id, version: result.version }
       this.update({
         ...editorState(s, approve ? { go: 'library' } : { go: 'add', draft }),
         busy: false,
         query: '',
         pageNumber: 1,
+        origin: approve ? 'library' : 'review',
+        filters: { ...filters, pageSize: s.filters.pageSize },
         notice: approve ? result.word + ' approved' : 'Saved for review',
       })
       this.syncStatus(result.id, result.syncState)

@@ -14,6 +14,7 @@ app.use('/health', healthRouter);
 app.post('/auth/login', express.json({ limit: '8kb' }), login);
 app.post('/auth/logout', admin, logout);
 app.get('/vocabulary', list());
+app.get('/admin/vocabulary', admin, list(false, true));
 app.get(
   '/vocabulary/suggestions',
   admin,

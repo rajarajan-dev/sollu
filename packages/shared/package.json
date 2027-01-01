@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./design/*": "./design/*",
     "./vocabulary": "./src/vocabulary.ts",
+    "./catalog": "./src/catalog.ts",
     "./editor": "./src/editor.ts"
   },
   "scripts": {

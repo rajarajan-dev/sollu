@@ -14,7 +14,7 @@ The default host is loopback. Configure WEB_ORIGIN for the web client. Use HTTPS
 
 Use the server origin without an /api/v1 suffix. Web reads VITE_API_URL and Expo reads EXPO_PUBLIC_API_URL. Both default to http://localhost:3000 for local development. Android maps this localhost address to the emulator host at 10.0.2.2. For a physical phone set EXPO_PUBLIC_API_URL to a reachable HTTPS endpoint and restart Expo. Never put admin credentials in client environment variables.
 
-From the repository root, run `pnpm --filter @repo/web dev` or `pnpm --filter @repo/mobile dev` after starting the API. Save writes a pending revision. Open Review Queue to resume the latest saved draft. Approve publishes the entry. Refresh reloads the current list after edits on another device. Storybook examples stay in memory.
+From the repository root, run `pnpm --filter @repo/web dev` or `pnpm --filter @repo/mobile dev` after starting the API. Save writes a pending revision. Open Review Queue to resume the latest saved draft. Approve publishes the entry. Submit the search again to refresh the list after edits on another device. Storybook examples stay in memory.
 
 The isolated API test also runs two independent instances of the shared client against the test server and checks stale writes, draft visibility, approval and the Markdown file.
 
@@ -26,6 +26,7 @@ Requests use JSON with a 2 MiB body limit for vocabulary changes. Login accepts 
 |---|---|---|
 | POST /auth/login | Public | Sign in as administrator |
 | POST /auth/logout | Admin | Invalidate current token |
+| GET /admin/vocabulary | Admin | One row per entry, pending revision preferred over approved |
 | GET /vocabulary | Public | Approved metadata only |
 | GET /vocabulary/:id | Public | Approved detail with Markdown, linked words and related expressions |
 | GET /vocabulary/suggestions?title=Break%20the%20ice | Admin | Suggest approved word IDs for confirmation |
@@ -33,11 +34,11 @@ Requests use JSON with a 2 MiB body limit for vocabulary changes. Login accepts 
 | GET /review/:id | Admin | Pending detail including Markdown |
 | POST /vocabulary | Admin | Create pending, or approve immediately with approve set to true |
 | PUT /vocabulary/:id | Admin | Save a pending edit with markdown and version |
-| POST /vocabulary/:id/approve | Admin | Approve pending with version and optional final edits |
+| POST /vocabulary/:id/approve | Admin | Approve pending with version and optional final edits, or publish supplied Markdown against the current approved version |
 | GET /vocabulary/:id/sync | Admin | File path relative to root, sync status, time and error |
 | POST /vocabulary/:id/sync | Admin | Recheck tracked file or retry pending export |
 
-List parameters include page (1-based), pageSize (default 8, max 100), count=true for an optional total, initial (A–Z or Other), entryType, partOfSpeech, exact, q and sort (word or modified). Exact title and alphabetical queries use the library indexes. Substring search across titles, forms and Markdown can scan the entire collection.
+List parameters include page (1-based), pageSize (default 8, max 100), count=true for an optional total, initial (A–Z or Other), entryType, partOfSpeech, exact, q and sort (word or modified). Modified sorting supports direction=asc or desc. The admin library accepts status=pending or approved, applied after choosing the current revision. Draft is a Storybook example only. Exact title and alphabetical queries use the library indexes. Substring search across titles, forms and Markdown can scan the entire collection.
 
 Example creation body
 

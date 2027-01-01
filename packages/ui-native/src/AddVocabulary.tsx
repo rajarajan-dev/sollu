@@ -18,7 +18,10 @@ import {
   type Screen,
 } from '@repo/shared/editor'
 import { VocabularyClient, type WorkspaceProps } from '@repo/shared/vocabulary'
-import { MarkdownEditor } from './MarkdownEditor'
+import { VocabularyLibrary } from './VocabularyLibrary'
+import { Select } from './Select'
+import { samplePage, partOptions, info } from '@repo/shared/catalog'
+import { MarkdownPreview, MarkdownEditor } from './MarkdownEditor'
 import { AdminLayout, PageHeader } from './AdminLayout'
 import { Button } from './Button'
 
@@ -34,9 +37,10 @@ export function AddVocabulary({
   error,
   name,
   onName,
+  part,
+  onPart,
 }: AddProps) {
   const { word, filename } = identify(value, name)
-  const automatic = identify(value).word
   const title = word || 'Add Vocabulary'
   const status = filename + (dirty ? '  •  Unsaved changes' : '')
   const [typing, setTyping] = useState(false)
@@ -59,31 +63,38 @@ export function AddVocabulary({
           {title}
         </Text>
       )}
-      {!automatic ? (
-        <View className="flex-row items-center gap-3">
-          <TextInput
-            accessibilityLabel="Word name"
-            editable={!busy}
-            value={name}
-            placeholder="Word name"
-            onChangeText={onName}
-            className="h-11 flex-1 font-field text-[16px] text-ink"
-          />
-          <Text numberOfLines={1} className="flex-1 font-field text-muted">
-            {filename || 'filename.md'}
-          </Text>
-        </View>
-      ) : (
-        !typing && (
-          <Text numberOfLines={1} className="font-field text-muted">
-            {status}
-          </Text>
-        )
+      <View className="flex-row items-center gap-2">
+        <Text className="font-field text-sm text-muted">Word name</Text>
+        <TextInput
+          accessibilityLabel="Word name"
+          editable={!busy}
+          value={name}
+          placeholder="Word name"
+          onChangeText={onName}
+          className="h-11 flex-1 rounded-control border border-border bg-surface px-3 font-field text-[16px] text-ink"
+        />
+      </View>
+      {!typing && (
+        <Text numberOfLines={1} className="font-field text-muted">
+          {filename ? status : 'filename.md'}
+        </Text>
       )}
       {!!(error || notice) && (
         <Text accessibilityLiveRegion="polite" className={error ? 'text-error' : 'text-success'}>
           {error || notice}
         </Text>
+      )}
+      {onPart && (
+        <View className="w-full">
+          <Select
+            variant="filter"
+            disabled={busy}
+            label="Part of speech"
+            options={partOptions}
+            value={part ?? ''}
+            onChange={onPart}
+          />
+        </View>
       )}
       <MarkdownEditor readOnly={busy} value={value} onChange={onChange} />
       <View className="flex-row justify-between gap-2">
@@ -101,8 +112,8 @@ export function AddVocabulary({
   )
 }
 
-export function VocabularyWorkspace({ initial, client }: WorkspaceProps) {
-  const [preview] = useState(() => new VocabularyClient(undefined, initial))
+export function VocabularyWorkspace({ initial, client, samples }: WorkspaceProps) {
+  const [preview] = useState(() => new VocabularyClient(undefined, initial, samples))
   const store = client ?? preview
   const s = useSyncExternalStore(store.subscribe, store.snapshot)
   const { dispatch, search: setQuery } = store
@@ -118,23 +129,25 @@ export function VocabularyWorkspace({ initial, client }: WorkspaceProps) {
     ])
   }
   const review = s.page === 'review'
-  const data = review ? s.pending : s.published
-  const rows = s.loading
-    ? []
-    : client
-      ? data
-      : data.filter((d) => (d.name + ' ' + d.text).toLowerCase().includes(query.toLowerCase()))
+  const { rows, total } = client
+    ? { rows: review ? s.pending : s.published, total: s.total }
+    : samplePage(
+        review ? s.pending : [...s.published, ...s.pending],
+        s.filters,
+        query,
+        s.pageNumber
+      )
+  const selected = s.preview?.draft
   const header = (
     <PageHeader
       title={review ? 'Review Queue' : 'Vocabulary Library'}
       description={
-        client
-          ? s.loading
-            ? 'Loading…'
-            : s.total === 1
-              ? '1 entry'
-              : s.total + ' entries'
-          : 'Local preview · Entries clear on reload'
+        s.loading
+          ? 'Loading…'
+          : total.toLocaleString('en-US') +
+            (review
+              ? ' awaiting review'
+              : (total === 1 ? ' word' : ' words') + ' in your local collection')
       }
       action={
         <Button fullWidth icon="plus" onPress={() => go('add')}>
@@ -148,9 +161,11 @@ export function VocabularyWorkspace({ initial, client }: WorkspaceProps) {
       busy={s.busy}
       value={s.draft.text}
       name={s.draft.name}
+      part={s.draft.partOfSpeech}
+      onPart={(partOfSpeech) => dispatch({ edit: { partOfSpeech } })}
       onName={(name) => dispatch({ edit: { name } })}
       onChange={(text) => dispatch({ edit: { text } })}
-      onCancel={() => go(s.saved.id || s.pending.includes(s.saved) ? 'review' : 'library')}
+      onCancel={() => go(s.origin)}
       onApprove={() => dispatch({ commit: 'approve' })}
       onSave={() => dispatch({ commit: 'save' })}
       dirty={dirty}
@@ -158,68 +173,55 @@ export function VocabularyWorkspace({ initial, client }: WorkspaceProps) {
       error={s.error}
     />
   )
-  const list = (
+  const list = selected ? (
+    <View className="flex-1 py-4 gap-3">
+      <PageHeader
+        title={info(selected).word}
+        description={info(selected).filename}
+        action={
+          <View className="flex flex-row gap-2">
+            <Button compact variant="outline" onPress={store.closePreview}>
+              Back
+            </Button>
+            <Button compact onPress={() => store.open(selected, 'edit')}>
+              Edit
+            </Button>
+          </View>
+        }
+      />
+      {!!s.error && <Text className="text-error">{s.error}</Text>}
+      {s.preview?.source ? (
+        <ScrollView>
+          <Text selectable className="text-ink">
+            {selected.text}
+          </Text>
+        </ScrollView>
+      ) : (
+        <MarkdownPreview value={selected.text} />
+      )}
+    </View>
+  ) : (
     <ScrollView keyboardShouldPersistTaps="handled">
       <View className="gap-4 py-6">
         {header}
-        {!!s.error && (
-          <Text accessibilityRole="alert" className="text-error">
-            {s.error}
-          </Text>
-        )}
-        {client && (
-          <View className="flex-row flex-wrap gap-2">
-            {s.pageNumber > 1 && (
-              <Button
-                compact
-                disabled={s.loading || s.busy}
-                onPress={() => store.load(s.pageNumber - 1)}
-              >
-                Previous
-              </Button>
-            )}
-            <Button
-              compact
-              variant="outline"
-              disabled={s.loading || s.busy}
-              onPress={() => store.load()}
-            >
-              Refresh
-            </Button>
-            {store.next && (
-              <Button
-                compact
-                disabled={s.loading || s.busy}
-                onPress={() => store.load(s.pageNumber + 1)}
-              >
-                Next
-              </Button>
-            )}
-          </View>
-        )}
         {!!s.notice && <Text className="text-success">{s.notice}</Text>}
-        {!s.loading && !s.error && !rows.length && (
-          <Text className="font-field text-muted">
-            {query ? 'No matches' : review ? 'No pending entries' : 'No approved entries'}
-          </Text>
-        )}
-        {rows.map((d) => {
-          const info = d.filename
-            ? { word: d.name, filename: d.filename }
-            : identify(d.text, d.name)
-          return (
-            <View key={info.filename} className="rounded-control bg-surface p-4">
-              {review ? (
-                <Button variant="ghost" fullWidth onPress={() => go('add', d)}>
-                  {info.word}
-                </Button>
-              ) : (
-                <Text className="font-button text-ink">{info.word}</Text>
-              )}
-              <Text className="text-muted">{info.filename}</Text>
-            </View>
-          )
-        })}
+        <VocabularyLibrary
+          key={s.page}
+          rows={rows}
+          total={total}
+          query={query}
+          filters={s.filters}
+          page={s.pageNumber}
+          review={review}
+          demo={!client}
+          busy={s.busy}
+          loading={s.loading}
+          error={s.error}
+          onChange={store.filter}
+          onSearch={store.search}
+          onPage={store.load}
+          open={store.open}
+        />
       </View>
     </ScrollView>
   )
@@ -234,7 +236,8 @@ export function VocabularyWorkspace({ initial, client }: WorkspaceProps) {
         items={client ? [...sections, { id: 'logout', label: 'Sign out' }] : sections}
         activeId={s.page}
         onNavigate={(id) => {
-          if (id !== s.page) go(id as Screen | 'logout')
+          if (s.preview && id === s.page) store.closePreview()
+          else if (id !== s.page) go(id as Screen | 'logout')
         }}
         search={
           s.page === 'add'

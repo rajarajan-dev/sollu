@@ -54,10 +54,12 @@ export function format(text: string, { start, end }: Range, tool: Tool) {
     end: offset + selection.length,
   }
 }
-export function identify(text: string, fallback = '') {
-  let fence = '',
-    word = ''
-  for (const line of text.split(/\r?\n/)) {
+// Use the same first top-level heading as the API, skipping fenced examples.
+function titleLine(text: string) {
+  let fence = ''
+  let empty: { start: number; end: number; word: string } | undefined
+  for (const match of text.matchAll(/[^\r\n]+/g)) {
+    const line = match[0]
     const marker = line.match(/^ {0,3}(\x60{3,}|~{3,})/)?.[1]
     if (fence) {
       if (marker?.startsWith(fence) && line.trim() === marker) fence = ''
@@ -67,14 +69,21 @@ export function identify(text: string, fallback = '') {
       fence = marker
       continue
     }
-    word =
-      line
-        .match(/^ {0,3}#[ \t]+(.+)/)?.[1]
-        ?.replace(/\s+#+\s*$/, '')
-        .trim() ?? ''
-    if (word) break
+    const prefix = line.match(/^ {0,3}#[ \t]+/)?.[0]
+    if (!prefix) continue
+    const word = line
+      .slice(prefix.length)
+      .replace(/\s+#+\s*$/, '')
+      .trim()
+    const start = match.index + prefix.length
+    const heading = { start, end: start + word.length, word }
+    if (word) return heading
+    empty ??= heading
   }
-  word ||= fallback.trim()
+  return empty
+}
+export function identify(text: string, fallback = '') {
+  const word = titleLine(text)?.word || fallback.trim()
   const slug = word
     .normalize('NFC')
     .toLowerCase()
@@ -92,9 +101,21 @@ export type AddProps = EditorProps & {
   error?: string
   dirty: boolean
   name: string
+  part?: string
+  onPart?: (value: string) => void
   onName: (name: string) => void
 }
-export type Draft = { id?: string; version?: string; filename?: string; text: string; name: string }
+export type Draft = {
+  titleRange?: Range
+  status?: 'approved' | 'pending' | 'draft'
+  updatedAt?: string
+  partOfSpeech?: string
+  id?: string
+  version?: string
+  filename?: string
+  text: string
+  name: string
+}
 export const blank: Draft = { text: '', name: '' }
 export type Screen = 'library' | 'add' | 'review'
 export const sections = [
@@ -108,7 +129,7 @@ export const sections = [
 export function startEditor(initial?: string) {
   return {
     page: (initial === undefined ? 'library' : 'add') as Screen,
-    draft: { text: initial ?? '', name: '' } as Draft,
+    draft: { text: initial ?? '', name: identify(initial ?? '').word } as Draft,
     saved: blank,
     pending: [] as Draft[],
     published: [] as Draft[],
@@ -129,7 +150,24 @@ export function editorState(s: State, a: Action): State {
       error: '',
       notice: '',
     }
-  if ('edit' in a) return { ...s, draft: { ...s.draft, ...a.edit }, notice: '', error: '' }
+  if ('edit' in a) {
+    const draft = { ...s.draft, ...a.edit }
+    if (a.edit.text !== undefined) {
+      delete draft.titleRange
+      const title = titleLine(draft.text)
+      if (title) draft.name = title.word
+    } else if (a.edit.name !== undefined) {
+      draft.name = draft.name.replace(/[\r\n]+/g, ' ')
+      // Keep the insertion point while the name is empty, even with later H1s.
+      const heading = draft.titleRange ?? titleLine(draft.text)
+      if (heading) {
+        draft.titleRange = { start: heading.start, end: heading.start + draft.name.trim().length }
+        draft.text =
+          draft.text.slice(0, heading.start) + draft.name.trim() + draft.text.slice(heading.end)
+      }
+    }
+    return { ...s, draft, notice: '', error: '' }
+  }
   const { word, filename } = identify(s.draft.text, s.draft.name)
   if (!s.draft.text.trim() || !filename || word.length > 200)
     return { ...s, error: 'Enter Markdown and a word or a # heading (up to 200 characters).' }
@@ -150,5 +188,9 @@ export function editorState(s: State, a: Action): State {
       }
 }
 export function isDirty(s: State) {
-  return s.draft.text !== s.saved.text || s.draft.name !== s.saved.name
+  return (
+    s.draft.partOfSpeech !== s.saved.partOfSpeech ||
+    s.draft.text !== s.saved.text ||
+    s.draft.name !== s.saved.name
+  )
 }

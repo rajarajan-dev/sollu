@@ -35,3 +35,4 @@ export type {
 } from '@repo/shared'
 export { MarkdownToolbar, MarkdownEditor, MarkdownPreview } from './MarkdownEditor'
 export { AddVocabulary, VocabularyWorkspace } from './AddVocabulary'
+export {VocabularyLibrary} from './VocabularyLibrary'
