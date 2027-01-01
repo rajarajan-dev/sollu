@@ -12,7 +12,8 @@ export function ButtonView({
   variant = 'primary',
   icon,
   label,
-  size = 'medium',
+  compact = false,
+  size = compact ? 'small' : 'medium',
   fullWidth,
   loading,
   disabled,
@@ -32,7 +33,7 @@ export function ButtonView({
     : disabled
       ? 'disabled'
       : (previewState ?? (pressed ? 'pressed' : focus ? 'focused' : hover ? 'hover' : 'default'))
-  const styles = buttonStyle(variant, size, fullWidth, state)
+  const styles = buttonStyle(variant, size, fullWidth, state, compact)
   return (
     <button
       {...props}
@@ -78,14 +79,14 @@ export function ButtonView({
         setPressed(false)
         props.onBlur?.(e)
       }}
-      className={`inline-flex font-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${styles.container} ${styles.text} ${loading ? 'cursor-progress' : disabled ? 'cursor-not-allowed' : 'cursor-pointer'} ${className}`}
+      className={`inline-flex ${compact && (variant === 'ghost' || variant === 'text-link') ? 'font-normal' : 'font-action'} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${styles.container} ${styles.text} ${loading ? 'cursor-progress' : disabled ? 'cursor-not-allowed' : 'cursor-pointer'} ${className}`}
     >
       {loading ? (
         <span className="motion-safe:animate-spin">
           <Icon name="loading" color="currentColor" />
         </span>
       ) : icon ? (
-        <Icon name={icon} color="currentColor" />
+        <Icon name={icon} size={compact ? 'small' : 'medium'} color="currentColor" />
       ) : null}
       {!iconOnly && (loading ? 'Loading' : children)}
     </button>

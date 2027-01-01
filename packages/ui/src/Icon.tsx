@@ -15,6 +15,9 @@ import {
   BookOpen,
   Eye,
   EyeOff,
+  ArrowUp,
+  ArrowDown,
+  Ellipsis,
 } from 'lucide-react'
 import type { IconProps, IconName } from '@repo/shared'
 import colors from '@repo/shared/design/colors.json'
@@ -37,6 +40,9 @@ const icons = {
   book: BookOpen,
   eye: Eye,
   'eye-off': EyeOff,
+  'arrow-up': ArrowUp,
+  'arrow-down': ArrowDown,
+  ellipsis: Ellipsis,
 } satisfies Record<IconName, typeof Search>
 
 export function Icon({ name, size = 'medium', color = colors.muted, label }: IconProps) {

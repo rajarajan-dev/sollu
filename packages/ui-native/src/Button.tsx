@@ -41,7 +41,8 @@ export function ButtonView({
   variant = 'primary',
   icon,
   label,
-  size = 'medium',
+  compact = false,
+  size = compact ? 'small' : 'medium',
   fullWidth,
   loading,
   disabled,
@@ -59,7 +60,7 @@ export function ButtonView({
     : disabled
       ? 'disabled'
       : (previewState ?? (pressed ? 'pressed' : focus ? 'focused' : hover ? 'hover' : 'default'))
-  const styles = buttonStyle(variant, size, fullWidth, state)
+  const styles = buttonStyle(variant, size, fullWidth, state, compact)
   const color = colors[styles.color]
   return (
     <Pressable
@@ -95,7 +96,11 @@ export function ButtonView({
       }}
       className={styles.container + ' self-center'}
     >
-      {loading ? <Spinner color={color} /> : icon ? <Icon name={icon} color={color} /> : null}
+      {loading ? (
+        <Spinner color={color} />
+      ) : icon ? (
+        <Icon name={icon} size={compact ? 'small' : 'medium'} color={color} />
+      ) : null}
       {!iconOnly && <Text className={styles.text}>{loading ? 'Loading' : children}</Text>}
     </Pressable>
   )

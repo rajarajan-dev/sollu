@@ -22,6 +22,8 @@ export type Variant = (typeof variants)[number]
 export type PreviewState = (typeof buttonStates)[number]
 export type ButtonOptions = {
   size?: (typeof buttonSizes)[number]
+  /** Fit the action to its contents, for example in table rows. */
+  compact?: boolean
   fullWidth?: boolean
   loading?: boolean
 } & (
@@ -46,7 +48,8 @@ export function buttonStyle(
   variant: Variant = 'primary',
   size: (typeof buttonSizes)[number] = 'medium',
   fullWidth = false,
-  state: PreviewState = 'default'
+  state: PreviewState = 'default',
+  compact = false
 ) {
   const iconOnly = variant === 'icon-only'
   const primary = variant === 'primary'
@@ -97,7 +100,10 @@ export function buttonStyle(
     ? square[size]
     : fullWidth
       ? 'w-full px-button-pad'
-      : width[size] + ' px-button-pad'
+      : compact
+        ? 'min-w-control-md px-2'
+        : width[size] + ' px-button-pad'
+  const compactText = compact && (variant === 'ghost' || variant === 'text-link')
   return {
     container: [
       height[size],
@@ -108,7 +114,11 @@ export function buttonStyle(
     ].join(' '),
     text: [
       text,
-      'font-button text-button tracking-normal',
+      compactText
+        ? 'font-field text-field tracking-normal'
+        : compact
+          ? 'font-button text-field-label tracking-normal'
+          : 'font-button text-button tracking-normal',
       variant === 'text-link' && !loading ? 'underline' : '',
     ].join(' '),
     color,

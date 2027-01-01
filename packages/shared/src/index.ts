@@ -15,6 +15,9 @@ export const iconNames = [
   'book',
   'eye',
   'eye-off',
+  'arrow-up',
+  'arrow-down',
+  'ellipsis',
 ] as const
 export type IconName = (typeof iconNames)[number]
 export type IconSize = 'small' | 'medium' | 'large'
@@ -28,3 +31,4 @@ export type IconProps = {
 export * from './button'
 export * from './field'
 export { demoAdminError } from './demoAdmin'
+export * from './library'
