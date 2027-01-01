@@ -21,3 +21,7 @@ export type {
   SortControlProps,
   AlphabetFilterProps,
 } from '@repo/shared'
+export { DataTable, type DataTableProps } from './DataTable'
+export { Pagination } from './Pagination'
+export { PageSizeSelector } from './PageSizeSelector'
+export type { PaginationProps, PageSizeSelectorProps, RowSelection } from '@repo/shared'
