@@ -127,6 +127,46 @@ async function run() {
     assert.equal(sample.snapshot().draft.text, '~~~\r\n# Sample\r\n~~~\r\n# New word ##\r\nBody');
     await sample.dispatch({ edit: { text: '# From Markdown\nBody' } });
     assert.equal(sample.snapshot().draft.name, 'From Markdown');
+    for (const name of ['Queue alpha', 'Queue beta', 'Queue gamma']) {
+      await web.dispatch({ go: 'add' });
+      await web.dispatch({ edit: { text: '# ' + name + '\n\nMeaning' } });
+      await web.dispatch({ commit: 'save' });
+      assert.equal(web.snapshot().error, '');
+    }
+    await mobile.dispatch({ go: 'review' }, 'Queue ');
+    assert.equal(mobile.queue().total, 3);
+    const [gamma, beta, alpha] = mobile.queue().rows;
+    assert.equal((await mobile.reviewDetail(gamma)).text, '# Queue gamma\n\nMeaning');
+    mobile.toggleReview(gamma, true);
+    mobile.toggleReview(beta, true);
+    await web.dispatch({ edit: { text: '# Queue gamma\n\nRevised' } });
+    await web.dispatch({ commit: 'save' });
+    await assert.rejects(mobile.reviewDetail(gamma), /changed/);
+    await mobile.approveReview();
+    assert.equal(mobile.queue().total, 2);
+    assert.match(mobile.snapshot().reviewError, /Queue gamma/);
+    assert.equal(mobile.snapshot().notice, '1 entry approved');
+    await mobile.approveReview(alpha);
+    assert.equal(mobile.queue().total, 1);
+    assert.equal(
+      (await mobile.reviewDetail(mobile.queue().rows[0])).text,
+      '# Queue gamma\n\nRevised',
+    );
+    await mobile.approveReview(mobile.queue().rows[0]);
+    assert.equal(mobile.queue().total, 0);
+    for (const name of ['Batch one', 'Batch two']) {
+      await web.dispatch({ go: 'add' });
+      await web.dispatch({ edit: { text: '# ' + name } });
+      await web.dispatch({ commit: 'save' });
+    }
+    await mobile.dispatch({ go: 'review' }, 'Batch ');
+    for (const item of mobile.queue().rows) mobile.toggleReview(item, true);
+    await mobile.approveReview();
+    assert.equal(mobile.snapshot().notice, '2 entries approved');
+    assert.equal(mobile.queue().total, 0);
+    await web.dispatch({ go: 'library' }, 'Queue ');
+    assert.equal(web.snapshot().total, 3);
+    assert.ok(web.snapshot().published.every((d) => d.status === 'approved'));
     await web.logout();
     assert.equal(web.account(), '');
     await mobile.logout();

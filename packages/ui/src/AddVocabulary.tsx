@@ -9,6 +9,7 @@ import {
   type Screen,
 } from '@repo/shared/editor'
 import { VocabularyClient, type WorkspaceProps } from '@repo/shared/vocabulary'
+import { ReviewQueue } from './ReviewQueue'
 import { VocabularyLibrary } from './VocabularyLibrary'
 import { Select } from './Select'
 import { samplePage, partOptions, info } from '@repo/shared/catalog'
@@ -107,8 +108,8 @@ export function AddVocabulary({
   )
 }
 
-export function VocabularyWorkspace({ initial, client, samples }: WorkspaceProps) {
-  const [preview] = useState(() => new VocabularyClient(undefined, initial, samples))
+export function VocabularyWorkspace({ initial, client, samples, startInReview }: WorkspaceProps) {
+  const [preview] = useState(() => new VocabularyClient(undefined, initial, samples, startInReview))
   const store = client ?? preview
   const s = useSyncExternalStore(store.subscribe, store.snapshot)
   const { dispatch, search: setQuery } = store
@@ -250,7 +251,7 @@ export function VocabularyWorkspace({ initial, client, samples }: WorkspaceProps
           </Button>
         </div>
       )}
-      {s.page === 'add' ? editor : list}
+      {s.page === 'add' ? editor : review ? <ReviewQueue store={store} /> : list}
     </AdminLayout>
   )
 }

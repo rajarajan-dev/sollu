@@ -1,7 +1,8 @@
-import { filters, type Filters } from './catalog'
+import { filters, info, samplePage, type Filters } from './catalog'
 import { type Draft, editorState, startEditor, isDirty } from './editor'
 
 type Row = {
+  version?: string
   id: string
   word: string
   filename: string
@@ -13,6 +14,8 @@ type Revision = Row & { version: string; markdown: string }
 type Result = Row & { version: string; syncState: string }
 type Action = Parameters<typeof editorState>[1]
 type Snapshot = ReturnType<typeof startEditor> & {
+  checked: Draft[]
+  reviewError: string
   filters: Filters
   preview?: { draft: Draft; source: boolean }
   origin: 'library' | 'review'
@@ -25,7 +28,12 @@ type Snapshot = ReturnType<typeof startEditor> & {
   syncId: string
   warning: string
 }
-export type WorkspaceProps = { samples?: Draft[]; initial?: string; client?: VocabularyClient }
+export type WorkspaceProps = {
+  startInReview?: boolean
+  samples?: Draft[]
+  initial?: string
+  client?: VocabularyClient
+}
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Unable to complete request')
 
@@ -37,10 +45,13 @@ export class VocabularyClient {
   private sequence = 0
   private timer?: ReturnType<typeof setTimeout>
   private readonly base?: string
-  constructor(base?: string, initial?: string, samples: Draft[] = []) {
+  constructor(base?: string, initial?: string, samples: Draft[] = [], startInReview = false) {
     this.base = base
     this.state = {
       ...startEditor(initial),
+      ...(startInReview ? { page: 'review' as const } : {}),
+      checked: [],
+      reviewError: '',
       filters,
       origin: 'library',
       preview: undefined,
@@ -141,7 +152,14 @@ export class VocabularyClient {
   search = (query: string) => {
     if (this.state.busy) return
     this.invalidate()
-    this.update({ query, pageNumber: 1, loading: !!this.base && this.state.page !== 'add' })
+    this.update({
+      query,
+      checked: [],
+      reviewError: '',
+      notice: '',
+      pageNumber: 1,
+      loading: !!this.base && this.state.page !== 'add',
+    })
     if (this.base && this.state.page !== 'add') this.timer = setTimeout(() => void this.load(), 250)
   }
   filter = (patch: Partial<Filters>) => {
@@ -186,6 +204,7 @@ export class VocabularyClient {
         return await this.load(Math.max(1, Math.ceil(total / f.pageSize)))
       const rows = items.map((r) => ({
         id: r.id,
+        version: r.version,
         name: r.word,
         text: '',
         filename: r.filename,
@@ -197,6 +216,84 @@ export class VocabularyClient {
     } catch (e) {
       if (seq === this.sequence)
         this.update({ loading: false, error: message(e), pending: [], published: [], total: 0 })
+    }
+  }
+  queue() {
+    const s = this.state
+    return this.base
+      ? { rows: s.pending, total: s.total }
+      : samplePage(
+          s.pending.filter((d) => d.status === 'pending'),
+          s.filters,
+          s.query,
+          s.pageNumber
+        )
+  }
+  toggleReview = (row: Draft, checked: boolean) => {
+    if (this.state.busy || this.state.loading) return
+    const rest = this.state.checked.filter((d) => info(d).id !== info(row).id)
+    this.update({ checked: checked ? [...rest, row] : rest })
+  }
+  reviewDetail = async (row: Draft) => {
+    const detail = await this.detail(row)
+    if (detail.version !== row.version)
+      throw new Error('This entry has changed. Refresh the queue before reviewing it.')
+    return detail
+  }
+  approveReview = async (single?: Draft) => {
+    const s = this.state
+    const entries = single ? [single] : s.checked
+    if (s.page !== 'review' || s.busy || s.loading || !entries.length) return
+    this.update({ busy: true, notice: '', reviewError: '', error: '' })
+    const approved = new Set<string>()
+    const failures: string[] = []
+    const syncIssues: string[] = []
+    for (const entry of entries) {
+      const { id, word } = info(entry)
+      try {
+        if (this.base) {
+          if (!entry.id || !entry.version) throw new Error('Refresh the queue first.')
+          const result = await this.request<Result>(
+            '/vocabulary/' + entry.id + '/approve',
+            'POST',
+            { version: entry.version }
+          )
+          if (result.syncState !== 'synced') {
+            this.syncStatus(id, result.syncState)
+            syncIssues.push(word)
+          }
+        }
+        approved.add(id)
+      } catch (e) {
+        failures.push(word + ' — ' + message(e))
+        if (!this.token) break
+      }
+    }
+    const pending = s.pending.filter((d) => !approved.has(info(d).id))
+    const published = this.base
+      ? s.published
+      : [
+          ...s.pending
+            .filter((d) => approved.has(info(d).id))
+            .map((d) => ({ ...d, status: 'approved' as const })),
+          ...s.published,
+        ]
+    const count = approved.size
+    this.update({
+      busy: false,
+      pending,
+      published,
+      checked: single ? s.checked.filter((d) => info(d).id !== info(single).id) : [],
+      notice: count ? (count === 1 ? '1 entry approved' : count + ' entries approved') : '',
+      reviewError: [
+        ...failures,
+        ...(syncIssues.length ? ['Check file sync for ' + syncIssues.join(', ')] : []),
+      ].join(' • '),
+    })
+    if (this.base && this.token) await this.load()
+    if (!this.base) {
+      const last = Math.max(1, Math.ceil(this.queue().total / s.filters.pageSize))
+      if (s.pageNumber > last) this.update({ pageNumber: last })
     }
   }
   closePreview = () => this.update({ preview: undefined })
@@ -248,6 +345,8 @@ export class VocabularyClient {
       this.update({
         ...editorState(s, { go: action.go, draft }),
         preview: undefined,
+        checked: [],
+        reviewError: '',
         origin: action.go === 'add' ? (s.page === 'review' ? 'review' : 'library') : action.go,
         ...(draft || (s.page === 'add' && action.go === s.origin && !query)
           ? {}

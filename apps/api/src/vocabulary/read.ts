@@ -63,6 +63,7 @@ export function list(pending = false, workspace = false) {
     const rows = await pool.query(
       'SELECT ' +
         fields +
+        (pending ? ',xmin::text AS version' : '') +
         from +
         ' ORDER BY ' +
         order +
