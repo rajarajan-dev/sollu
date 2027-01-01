@@ -30,7 +30,6 @@ export type IconProps = {
 }
 export * from './button'
 export * from './field'
-export { demoAdminError } from './demoAdmin'
 export * from './library'
 export * from './filters'
 export * from './presentation'

@@ -1,4 +1,4 @@
-import { useState, useReducer, useEffect } from 'react'
+import { useState, useSyncExternalStore, useEffect } from 'react'
 import {
   Alert,
   View,
@@ -12,13 +12,12 @@ import {
 import {
   identify,
   isDirty,
-  startEditor,
-  editorState,
   sections,
   type Draft,
   type AddProps,
   type Screen,
 } from '@repo/shared/editor'
+import { VocabularyClient, type WorkspaceProps } from '@repo/shared/vocabulary'
 import { MarkdownEditor } from './MarkdownEditor'
 import { AdminLayout, PageHeader } from './AdminLayout'
 import { Button } from './Button'
@@ -27,6 +26,7 @@ export function AddVocabulary({
   value,
   onChange,
   onCancel,
+  busy,
   onSave,
   onApprove,
   dirty,
@@ -63,6 +63,7 @@ export function AddVocabulary({
         <View className="flex-row items-center gap-3">
           <TextInput
             accessibilityLabel="Word name"
+            editable={!busy}
             value={name}
             placeholder="Word name"
             onChangeText={onName}
@@ -84,15 +85,15 @@ export function AddVocabulary({
           {error || notice}
         </Text>
       )}
-      <MarkdownEditor value={value} onChange={onChange} />
+      <MarkdownEditor readOnly={busy} value={value} onChange={onChange} />
       <View className="flex-row justify-between gap-2">
-        <Button compact size="medium" variant="outline" onPress={onCancel}>
+        <Button compact size="medium" variant="outline" disabled={busy} onPress={onCancel}>
           Cancel
         </Button>
-        <Button compact size="medium" variant="outline" onPress={onSave}>
+        <Button compact size="medium" variant="outline" disabled={busy} onPress={onSave}>
           Save
         </Button>
-        <Button compact size="medium" onPress={onApprove}>
+        <Button compact size="medium" disabled={busy} onPress={onApprove}>
           Approve
         </Button>
       </View>
@@ -100,15 +101,16 @@ export function AddVocabulary({
   )
 }
 
-export function VocabularyWorkspace({ initial }: { initial?: string }) {
-  const [s, dispatch] = useReducer(editorState, initial, startEditor)
-  const [query, setQuery] = useState('')
+export function VocabularyWorkspace({ initial, client }: WorkspaceProps) {
+  const [preview] = useState(() => new VocabularyClient(undefined, initial))
+  const store = client ?? preview
+  const s = useSyncExternalStore(store.subscribe, store.snapshot)
+  const { dispatch, search: setQuery } = store
+  const { query } = s
   const dirty = isDirty(s)
-  function go(page: Screen, draft?: Draft) {
-    const leave = () => {
-      setQuery('')
-      dispatch({ go: page, draft })
-    }
+  function go(page: Screen | 'logout', draft?: Draft, search = '') {
+    if (s.busy) return
+    const leave = () => (page === 'logout' ? store.logout() : dispatch({ go: page, draft }, search))
     if (!dirty) return leave()
     Alert.alert('Discard unsaved changes?', 'Your last saved version will be kept.', [
       { text: 'Keep editing', style: 'cancel' },
@@ -116,13 +118,24 @@ export function VocabularyWorkspace({ initial }: { initial?: string }) {
     ])
   }
   const review = s.page === 'review'
-  const rows = (review ? s.pending : s.published).filter((d) =>
-    (d.name + ' ' + d.text).toLowerCase().includes(query.toLowerCase())
-  )
+  const data = review ? s.pending : s.published
+  const rows = s.loading
+    ? []
+    : client
+      ? data
+      : data.filter((d) => (d.name + ' ' + d.text).toLowerCase().includes(query.toLowerCase()))
   const header = (
     <PageHeader
       title={review ? 'Review Queue' : 'Vocabulary Library'}
-      description="Local preview · Entries clear on reload"
+      description={
+        client
+          ? s.loading
+            ? 'Loading…'
+            : s.total === 1
+              ? '1 entry'
+              : s.total + ' entries'
+          : 'Local preview · Entries clear on reload'
+      }
       action={
         <Button fullWidth icon="plus" onPress={() => go('add')}>
           Add vocabulary
@@ -132,15 +145,16 @@ export function VocabularyWorkspace({ initial }: { initial?: string }) {
   )
   const editor = (
     <AddVocabulary
+      busy={s.busy}
       value={s.draft.text}
       name={s.draft.name}
       onName={(name) => dispatch({ edit: { name } })}
       onChange={(text) => dispatch({ edit: { text } })}
-      onCancel={() => go(s.pending.includes(s.saved) ? 'review' : 'library')}
+      onCancel={() => go(s.saved.id || s.pending.includes(s.saved) ? 'review' : 'library')}
       onApprove={() => dispatch({ commit: 'approve' })}
       onSave={() => dispatch({ commit: 'save' })}
       dirty={dirty}
-      notice={s.notice ? s.notice + ' · Session only' : ''}
+      notice={client ? s.notice : s.notice ? s.notice + ' · Session only' : ''}
       error={s.error}
     />
   )
@@ -148,14 +162,51 @@ export function VocabularyWorkspace({ initial }: { initial?: string }) {
     <ScrollView keyboardShouldPersistTaps="handled">
       <View className="gap-4 py-6">
         {header}
+        {!!s.error && (
+          <Text accessibilityRole="alert" className="text-error">
+            {s.error}
+          </Text>
+        )}
+        {client && (
+          <View className="flex-row flex-wrap gap-2">
+            {s.pageNumber > 1 && (
+              <Button
+                compact
+                disabled={s.loading || s.busy}
+                onPress={() => store.load(s.pageNumber - 1)}
+              >
+                Previous
+              </Button>
+            )}
+            <Button
+              compact
+              variant="outline"
+              disabled={s.loading || s.busy}
+              onPress={() => store.load()}
+            >
+              Refresh
+            </Button>
+            {store.next && (
+              <Button
+                compact
+                disabled={s.loading || s.busy}
+                onPress={() => store.load(s.pageNumber + 1)}
+              >
+                Next
+              </Button>
+            )}
+          </View>
+        )}
         {!!s.notice && <Text className="text-success">{s.notice}</Text>}
-        {!rows.length && (
+        {!s.loading && !s.error && !rows.length && (
           <Text className="font-field text-muted">
             {query ? 'No matches' : review ? 'No pending entries' : 'No approved entries'}
           </Text>
         )}
         {rows.map((d) => {
-          const info = identify(d.text, d.name)
+          const info = d.filename
+            ? { word: d.name, filename: d.filename }
+            : identify(d.text, d.name)
           return (
             <View key={info.filename} className="rounded-control bg-surface p-4">
               {review ? (
@@ -179,11 +230,11 @@ export function VocabularyWorkspace({ initial }: { initial?: string }) {
     >
       <AdminLayout
         workspace="Local workspace"
-        user={{ name: 'Raja Abathsagayam' }}
-        items={sections}
+        user={{ name: s.account || 'Raja Abathsagayam' }}
+        items={client ? [...sections, { id: 'logout', label: 'Sign out' }] : sections}
         activeId={s.page}
         onNavigate={(id) => {
-          if (id !== s.page) go(id as Screen)
+          if (id !== s.page) go(id as Screen | 'logout')
         }}
         search={
           s.page === 'add'
@@ -192,11 +243,19 @@ export function VocabularyWorkspace({ initial }: { initial?: string }) {
                 value: query,
                 onChange: setQuery,
                 onSearch: () => {
-                  if (s.page === 'add' && !dirty) dispatch({ go: 'library' })
+                  if (!s.busy) store.load(1)
                 },
               }
         }
       >
+        {!!s.warning && (
+          <View>
+            <Text className="text-error">{s.warning}</Text>
+            <Button compact onPress={store.retrySync}>
+              Retry file sync
+            </Button>
+          </View>
+        )}
         {s.page === 'add' ? editor : list}
       </AdminLayout>
     </KeyboardAvoidingView>

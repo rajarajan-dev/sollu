@@ -223,7 +223,7 @@ export function MarkdownToolbar({
     </View>
   )
 }
-export function MarkdownEditor({ value, onChange }: EditorProps) {
+export function MarkdownEditor({ value, onChange, readOnly }: EditorProps) {
   const input = useRef<TextInput>(null)
   const range = useRef({ start: 0, end: 0 })
   const [full, setFull] = useState(false)
@@ -277,6 +277,7 @@ export function MarkdownEditor({ value, onChange }: EditorProps) {
         <MarkdownPreview value={value} />
       ) : (
         <TextInput
+          editable={!readOnly}
           ref={input}
           multiline
           autoCapitalize="none"

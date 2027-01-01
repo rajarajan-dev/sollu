@@ -1,29 +1,40 @@
-import { useState } from 'react'
-import { demoAdminError } from '@repo/shared'
+import { useState, useSyncExternalStore } from 'react'
+import { VocabularyClient } from '@repo/shared/vocabulary'
 import { VocabularyWorkspace, BrandLockup, Card, TextField, PasswordField, Button } from '@repo/ui'
 
 export default function App() {
-  const [signedIn, setSignedIn] = useState(false)
-  if (signedIn) return <VocabularyWorkspace />
+  const [client] = useState(
+    () => new VocabularyClient(import.meta.env.VITE_API_URL ?? 'http://localhost:3000')
+  )
+  const signedIn = useSyncExternalStore(client.subscribe, client.account)
+  if (signedIn) return <VocabularyWorkspace client={client} />
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-5 py-10">
       <div className="w-full max-w-[480px]">
         <Card variant="elevated" padding="roomy">
-          <SignIn onSuccess={() => setSignedIn(true)} />
+          <SignIn client={client} />
         </Card>
       </div>
     </main>
   )
 }
 
-function SignIn({ onSuccess }: { onSuccess: () => void }) {
+function SignIn({ client }: { client: VocabularyClient }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
-  function submit() {
-    const message = demoAdminError(email, password)
-    if (message) setError(message)
-    else onSuccess()
+  const [busy, setBusy] = useState(false)
+  async function submit() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await client.login(email, password)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to sign in')
+    } finally {
+      setBusy(false)
+    }
   }
   return (
     <form
@@ -71,7 +82,7 @@ function SignIn({ onSuccess }: { onSuccess: () => void }) {
         )}
       </div>
       <div className="mt-8">
-        <Button type="submit" size="large" fullWidth>
+        <Button type="submit" size="large" loading={busy} fullWidth>
           Sign in
         </Button>
       </div>

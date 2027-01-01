@@ -8,7 +8,15 @@ For a persistent instance, apply `database/migrations/001_vocabulary.sql` once t
 
 From apps/api run `pnpm run build`. To create the first admin, provide ADMIN_EMAIL and ADMIN_PASSWORD through the environment for one invocation of `node --env-file=.env.development dist/auth.js`. Use a unique password of at least 12 characters. Remove those variables afterwards. The script never replaces an existing admin. Start with `node --env-file=.env.development dist/index.js`.
 
-The default host is loopback. Configure WEB_ORIGIN for the web client. Use HTTPS before sending credentials over a network. This is a single-process local API. Sessions expire after one hour or server restart. The prototype app login grants no API access.
+The default host is loopback. Configure WEB_ORIGIN for the web client. Use HTTPS before sending credentials over a network. This is a single-process local API. Sessions expire after one hour or server restart. The web and mobile apps use the same admin login. Tokens stay in memory. Sign in again after a reload. If a protected request expires, sign in again to resume the open draft and retry the action.
+
+## Connecting clients
+
+Use the server origin without an /api/v1 suffix. Web reads VITE_API_URL and Expo reads EXPO_PUBLIC_API_URL. Both default to http://localhost:3000 for local development. Android maps this localhost address to the emulator host at 10.0.2.2. For a physical phone set EXPO_PUBLIC_API_URL to a reachable HTTPS endpoint and restart Expo. Never put admin credentials in client environment variables.
+
+From the repository root, run `pnpm --filter @repo/web dev` or `pnpm --filter @repo/mobile dev` after starting the API. Save writes a pending revision. Open Review Queue to resume the latest saved draft. Approve publishes the entry. Refresh reloads the current list after edits on another device. Storybook examples stay in memory.
+
+The isolated API test also runs two independent instances of the shared client against the test server and checks stale writes, draft visibility, approval and the Markdown file.
 
 ## HTTP contract
 

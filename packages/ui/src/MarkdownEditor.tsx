@@ -189,7 +189,7 @@ export function MarkdownToolbar({
     </div>
   )
 }
-export function MarkdownEditor({ value, onChange }: EditorProps) {
+export function MarkdownEditor({ value, onChange, readOnly }: EditorProps) {
   const input = useRef<HTMLTextAreaElement>(null)
   const overlay = useRef<HTMLPreElement>(null)
   const [full, setFull] = useState(false)
@@ -260,6 +260,7 @@ export function MarkdownEditor({ value, onChange }: EditorProps) {
               {'\n'}
             </pre>
             <textarea
+              readOnly={readOnly}
               ref={input}
               spellCheck={false}
               aria-label="Markdown source"

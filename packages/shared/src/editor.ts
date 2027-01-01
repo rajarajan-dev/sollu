@@ -82,8 +82,9 @@ export function identify(text: string, fallback = '') {
     .replace(/^-|-$/g, '')
   return { word, filename: slug ? slug + '.md' : '' }
 }
-export type EditorProps = { value: string; onChange: (text: string) => void }
+export type EditorProps = { readOnly?: boolean; value: string; onChange: (text: string) => void }
 export type AddProps = EditorProps & {
+  busy?: boolean
   onSave: () => void
   onApprove: () => void
   onCancel: () => void
@@ -93,7 +94,7 @@ export type AddProps = EditorProps & {
   name: string
   onName: (name: string) => void
 }
-export type Draft = { text: string; name: string }
+export type Draft = { id?: string; version?: string; filename?: string; text: string; name: string }
 export const blank: Draft = { text: '', name: '' }
 export type Screen = 'library' | 'add' | 'review'
 export const sections = [
@@ -107,7 +108,7 @@ export const sections = [
 export function startEditor(initial?: string) {
   return {
     page: (initial === undefined ? 'library' : 'add') as Screen,
-    draft: { text: initial ?? '', name: '' },
+    draft: { text: initial ?? '', name: '' } as Draft,
     saved: blank,
     pending: [] as Draft[],
     published: [] as Draft[],

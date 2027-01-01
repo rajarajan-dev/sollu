@@ -27,4 +27,9 @@ if [[ "${1:-}" == --api ]]; then
   pnpm run build
   node dist/auth.js
   node test/vocabulary.cjs
+  (
+    cd ../../packages/shared
+    pnpm exec tsc -p tsconfig.json --rootDir src --noEmit false --moduleResolution node16 --module node16 --outDir "$tmp/client"
+    NODE_PATH="$PWD/node_modules" node ../../apps/api/test/client.cjs
+  )
 fi

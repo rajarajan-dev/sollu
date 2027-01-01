@@ -1,12 +1,12 @@
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular'
 import './global.css'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text } from 'react-native'
 import { useFonts } from 'expo-font'
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular'
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold'
-import { demoAdminError } from '@repo/shared'
+import { VocabularyClient } from '@repo/shared/vocabulary'
 import {
   VocabularyWorkspace,
   BrandLockup,
@@ -18,14 +18,20 @@ import {
 
 export default function App() {
   const [ready, error] = useFonts({ JetBrainsMono_400Regular, Inter_400Regular, Inter_600SemiBold })
-  const [signedIn, setSignedIn] = useState(false)
+  const [client] = useState(() => {
+    const url = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000'
+    return new VocabularyClient(
+      Platform.OS === 'android' ? url.replace(/^http:\/\/localhost:/, 'http://10.0.2.2:') : url
+    )
+  })
+  const signedIn = useSyncExternalStore(client.subscribe, client.account)
   if (error) throw error
   if (!ready) return null
   if (signedIn)
     return (
       <SafeAreaProvider>
         <SafeAreaView style={{ flex: 1 }}>
-          <VocabularyWorkspace />
+          <VocabularyWorkspace client={client} />
         </SafeAreaView>
       </SafeAreaProvider>
     )
@@ -41,21 +47,29 @@ export default function App() {
       >
         <View className="w-full max-w-[480px] self-center px-5 py-12">
           <Card variant="elevated" padding="roomy">
-            <SignIn onSuccess={() => setSignedIn(true)} />
+            <SignIn client={client} />
           </Card>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
   )
 }
-function SignIn({ onSuccess }: { onSuccess: () => void }) {
+function SignIn({ client }: { client: VocabularyClient }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
-  function submit() {
-    const message = demoAdminError(email, password)
-    if (message) setError(message)
-    else onSuccess()
+  const [busy, setBusy] = useState(false)
+  async function submit() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await client.login(email, password)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to sign in')
+    } finally {
+      setBusy(false)
+    }
   }
   return (
     <>
@@ -102,7 +116,7 @@ function SignIn({ onSuccess }: { onSuccess: () => void }) {
         )}
       </View>
       <View className="mt-8">
-        <Button onPress={submit} size="large" fullWidth>
+        <Button onPress={submit} size="large" loading={busy} fullWidth>
           Sign in
         </Button>
       </View>
