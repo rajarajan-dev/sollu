@@ -13,7 +13,7 @@ cleanup() {
 trap cleanup EXIT
 initdb -D "$tmp/data" -U "$PGUSER" --auth-local=trust --auth-host=reject --locale=C -E UTF8 >/dev/null
 pg_ctl -D "$tmp/data" -l "$tmp/log" -o "-k $tmp -p $PGPORT -c listen_addresses='' -c shared_buffers=128MB" -w start
-psql -X -v ON_ERROR_STOP=1 -f ../migrations/001_vocabulary.sql -f checks.sql
+psql -X -v ON_ERROR_STOP=1 -f ../migrations/001_vocabulary.sql -f ../migrations/002_dashboard.sql -f checks.sql
 if [[ "${1:-}" == --scale ]]; then
   psql -X -v ON_ERROR_STOP=1 -f scale.sql
 fi

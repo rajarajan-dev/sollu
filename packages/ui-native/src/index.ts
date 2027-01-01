@@ -39,3 +39,5 @@ export {VocabularyLibrary} from './VocabularyLibrary'
 export { ReviewQueue } from './ReviewQueue'
 
 export { ImportFiles } from './ImportFiles'
+export { Dashboard } from './Dashboard'
+export { Settings } from './Settings'

@@ -65,6 +65,7 @@ export async function save(
     check(!used.rowCount, 'An approved expression still links to this word', 409);
   }
   const unchanged = approve && previous && Object.keys(body).every((k) => k === 'version');
+  const draft = !approve && !importing && actor !== null && body.draft === true;
   const data = [
     word,
     filename,
@@ -79,9 +80,9 @@ export async function save(
   const row = (
     await db.query(
       pending
-        ? 'UPDATE vocabulary_revisions SET word=$1,filename=$2,markdown=$3,entry_type=$4,part_of_speech=$5,common_forms=$6,created_by=$7,source=$8 WHERE id=$9 RETURNING *'
-        : 'INSERT INTO vocabulary_revisions(word,filename,markdown,entry_type,part_of_speech,common_forms,created_by,source,entry_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',
-      [...data, pending ? previous.id : id],
+        ? 'UPDATE vocabulary_revisions SET word=$1,filename=$2,markdown=$3,entry_type=$4,part_of_speech=$5,common_forms=$6,created_by=$7,source=$8,is_draft=$10 WHERE id=$9 RETURNING *'
+        : 'INSERT INTO vocabulary_revisions(word,filename,markdown,entry_type,part_of_speech,common_forms,created_by,source,entry_id,is_draft) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *',
+      [...data, pending ? previous.id : id, draft],
     )
   ).rows[0];
   if (pending)

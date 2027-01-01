@@ -4,9 +4,9 @@ import { router as healthRouter } from './routes/health';
 import { admin, login, logout } from './auth';
 import { pool } from './db';
 import { Problem, route, uuid, check } from './vocabulary/core';
-import { list, detail } from './vocabulary/read';
+import { dashboard, list, detail } from './vocabulary/read';
 import { write } from './vocabulary/write';
-import { scan, syncEntry } from './vocabulary/storage';
+import { scan, syncEntry, storageUsage } from './vocabulary/storage';
 
 export const app = express();
 app.use(cors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:5173' }));
@@ -14,6 +14,15 @@ app.use('/health', healthRouter);
 app.post('/auth/login', express.json({ limit: '8kb' }), login);
 app.post('/auth/logout', admin, logout);
 app.get('/vocabulary', list());
+app.get(
+  '/admin/settings/storage',
+  admin,
+  route(async (_req, res) => {
+    res.set('Cache-Control', 'no-store').json(await storageUsage());
+  }),
+);
+app.get('/admin/dashboard', admin, dashboard);
+app.get('/admin/drafts/:id', admin, detail(true, true));
 app.get('/admin/vocabulary', admin, list(false, true));
 app.get(
   '/vocabulary/suggestions',

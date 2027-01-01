@@ -18,6 +18,8 @@ import {
   type Screen,
 } from '@repo/shared/editor'
 import { VocabularyClient, type WorkspaceProps } from '@repo/shared/vocabulary'
+import { Settings } from './Settings'
+import { Dashboard } from './Dashboard'
 import { ImportFiles } from './ImportFiles'
 import { ReviewQueue } from './ReviewQueue'
 import { VocabularyLibrary } from './VocabularyLibrary'
@@ -32,6 +34,7 @@ export function AddVocabulary({
   onChange,
   onCancel,
   busy,
+  onDraft,
   onSave,
   onApprove,
   dirty,
@@ -99,7 +102,12 @@ export function AddVocabulary({
         </View>
       )}
       <MarkdownEditor readOnly={busy} value={value} onChange={onChange} />
-      <View className="flex-row justify-between gap-2">
+      <View className="flex-row flex-wrap justify-between gap-2">
+        {onDraft && (
+          <Button compact size="medium" variant="outline" disabled={busy} onPress={onDraft}>
+            Save draft
+          </Button>
+        )}
         <Button compact size="medium" variant="outline" disabled={busy} onPress={onCancel}>
           Cancel
         </Button>
@@ -169,6 +177,7 @@ export function VocabularyWorkspace({ initial, client, samples, startInReview }:
       onChange={(text) => dispatch({ edit: { text } })}
       onCancel={() => go(s.origin)}
       onApprove={() => dispatch({ commit: 'approve' })}
+      onDraft={() => dispatch({ commit: 'draft' })}
       onSave={() => dispatch({ commit: 'save' })}
       dirty={dirty}
       notice={client ? s.notice : s.notice ? s.notice + ' · Session only' : ''}
@@ -242,13 +251,14 @@ export function VocabularyWorkspace({ initial, client, samples, startInReview }:
           else if (id !== s.page) go(id as Screen | 'logout')
         }}
         search={
-          s.page === 'add' || s.page === 'import'
+          s.page === 'settings' || s.page === 'add' || s.page === 'import'
             ? undefined
             : {
                 value: query,
                 onChange: setQuery,
                 onSearch: () => {
-                  if (!s.busy) store.load(1)
+                  if (s.page === 'dashboard') go('library', undefined, query)
+                  else if (!s.busy) store.load(1)
                 },
               }
         }
@@ -263,6 +273,10 @@ export function VocabularyWorkspace({ initial, client, samples, startInReview }:
         )}
         {s.page === 'add' ? (
           editor
+        ) : s.page === 'settings' ? (
+          <Settings store={store} />
+        ) : s.page === 'dashboard' ? (
+          <Dashboard store={store} />
         ) : s.page === 'import' ? (
           <ImportFiles store={store} />
         ) : review ? (

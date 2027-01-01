@@ -6,7 +6,7 @@ type Row = {
   id: string
   word: string
   filename: string
-  status: 'pending' | 'approved'
+  status: 'pending' | 'approved' | 'draft'
   updatedAt: string
   partOfSpeech: string | null
 }
@@ -30,7 +30,71 @@ const emptyImport = () => ({
   replace: false,
   progress: '',
 })
+export type Activity = { id: string; word: string; status: Row['status']; at: string }
+export type DashboardData = {
+  lastSyncedAt: string | null
+  total: number
+  approved: number
+  pending: number
+  drafts: number
+  added: Activity[]
+  modified: Activity[]
+}
+export function dashboardDate(date: string | null) {
+  return date
+    ? 'Last synced ' +
+        new Date(date).toLocaleDateString('en-US', {
+          weekday: 'long',
+          month: 'long',
+          day: 'numeric',
+          year: 'numeric',
+        })
+    : 'No files synced yet'
+}
+export function elapsed(at: string, now: number) {
+  const minutes = Math.floor((now - Date.parse(at)) / 60000)
+  if (minutes < 1) return 'Just now'
+  const [amount, unit] =
+    minutes < 60
+      ? ([minutes, 'minute'] as const)
+      : minutes < 1440
+        ? ([Math.floor(minutes / 60), 'hour'] as const)
+        : ([Math.floor(minutes / 1440), 'day'] as const)
+  return amount + ' ' + unit + (amount === 1 ? '' : 's') + ' ago'
+}
+export const metrics = [
+  ['total', 'Total vocabulary'],
+  ['approved', 'Approved'],
+  ['pending', 'Pending review'],
+  ['drafts', 'Drafts'],
+] as const
+export type StorageUsage = {
+  directory: string
+  files: number
+  bytes: number
+  folders: { name: string; files: number; bytes: number }[]
+  largest: { name: string; bytes: number }[]
+}
+export function fileSize(bytes: number) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let i = 0
+  while (bytes >= 1000 && i < units.length - 1) {
+    bytes /= 1000
+    i++
+  }
+  return bytes.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ' + units[i]
+}
+export function usageLabel({ files, bytes }: { files: number; bytes: number }) {
+  return (
+    fileSize(bytes) +
+    ' used  •  ' +
+    files.toLocaleString('en-US') +
+    (files === 1 ? ' file' : ' files')
+  )
+}
 type Snapshot = ReturnType<typeof startEditor> & {
+  storage?: StorageUsage
+  dashboard?: DashboardData
   batch: ReturnType<typeof emptyImport>
   checked: Draft[]
   reviewError: string
@@ -67,6 +131,9 @@ export class VocabularyClient {
     this.base = base
     this.state = {
       ...startEditor(initial),
+      dashboard: undefined,
+      storage: undefined,
+      ...(base && initial === undefined ? { page: 'dashboard' as const } : {}),
       batch: emptyImport(),
       ...(startInReview ? { page: 'review' as const } : {}),
       checked: [],
@@ -125,7 +192,7 @@ export class VocabularyClient {
       })
       if (response.status === 409 && data.error === 'Reload the latest revision before saving')
         throw new Error(
-          'This draft changed elsewhere. Copy your edits, then reopen it from the Review Queue.'
+          'This draft changed elsewhere. Copy your edits, then reopen it from the Vocabulary Library.'
         )
       if (!response.ok) throw new Error(data.error || 'Request failed (' + response.status + ')')
       return data as T
@@ -170,6 +237,10 @@ export class VocabularyClient {
   }
   search = (query: string) => {
     if (this.state.busy) return
+    if (this.state.page === 'dashboard' || this.state.page === 'settings') {
+      this.update({ query })
+      return
+    }
     this.invalidate()
     this.update({
       query,
@@ -199,6 +270,16 @@ export class VocabularyClient {
     const review = page === 'review'
     this.update({ loading: true, error: '', pageNumber })
     try {
+      if (page === 'settings') {
+        const storage = await this.request<StorageUsage>('/admin/settings/storage')
+        if (seq === this.sequence) this.update({ storage, loading: false })
+        return
+      }
+      if (page === 'dashboard') {
+        const dashboard = await this.request<DashboardData>('/admin/dashboard')
+        if (seq === this.sequence) this.update({ dashboard, loading: false })
+        return
+      }
       const path = review ? '/review' : '/admin/vocabulary'
       const f = this.state.filters
       const params = {
@@ -236,6 +317,51 @@ export class VocabularyClient {
     } catch (e) {
       if (seq === this.sequence)
         this.update({ loading: false, error: message(e), pending: [], published: [], total: 0 })
+    }
+  }
+  storageData(): StorageUsage | undefined {
+    if (this.base) return this.state.storage
+    const full = this.state.published.length + this.state.pending.length > 0
+    return {
+      directory: '~/Documents/Sollu',
+      files: full ? 86420 : 0,
+      bytes: full ? 1420000000 : 0,
+      folders: full
+        ? [
+            { name: 'M', files: 44200, bytes: 780000000 },
+            { name: 'R', files: 42220, bytes: 640000000 },
+          ]
+        : [],
+      largest: full
+        ? [
+            { name: 'M/meticulous.md', bytes: 86500 },
+            { name: 'R/resilience.md', bytes: 72200 },
+          ]
+        : [],
+    }
+  }
+  dashboardData(): DashboardData | undefined {
+    const s = this.state
+    if (this.base) return s.dashboard
+    const rows = Array.from(
+      new Map([...s.published, ...s.pending].map((d) => [info(d).id, d])).values()
+    )
+    const activity = rows
+      .map((d) => ({
+        id: info(d).id,
+        word: d.name,
+        status: d.status ?? 'pending',
+        at: d.updatedAt ?? new Date().toISOString(),
+      }))
+      .sort((a, b) => b.at.localeCompare(a.at))
+    return {
+      lastSyncedAt: activity[0]?.at ?? null,
+      total: rows.length,
+      approved: rows.filter((d) => d.status === 'approved').length,
+      pending: rows.filter((d) => d.status === 'pending').length,
+      drafts: rows.filter((d) => d.status === 'draft').length,
+      added: activity.slice(0, 6),
+      modified: activity.slice(3, 9),
     }
   }
   queue() {
@@ -438,7 +564,11 @@ export class VocabularyClient {
   private async detail(draft: Draft): Promise<Draft> {
     if (!this.base || !draft.id) return draft
     const r = await this.request<Revision>(
-      (draft.status === 'approved' ? '/vocabulary/' : '/review/') + draft.id
+      (draft.status === 'draft'
+        ? '/admin/drafts/'
+        : draft.status === 'approved'
+          ? '/vocabulary/'
+          : '/review/') + draft.id
     )
     return {
       id: r.id,
@@ -487,7 +617,7 @@ export class VocabularyClient {
         reviewError: '',
         batch: emptyImport(),
         origin:
-          action.go === 'import'
+          action.go === 'settings' || action.go === 'dashboard' || action.go === 'import'
             ? 'library'
             : action.go === 'add'
               ? s.page === 'review'
@@ -517,7 +647,12 @@ export class VocabularyClient {
       }
       const updated: Draft = {
         ...s.draft,
-        status: action.commit === 'approve' ? 'approved' : 'pending',
+        status:
+          action.commit === 'approve'
+            ? 'approved'
+            : action.commit === 'draft'
+              ? 'draft'
+              : 'pending',
         updatedAt: new Date().toISOString(),
       }
       const replace = (d: Draft) => (d === s.draft ? updated : d)
@@ -536,7 +671,12 @@ export class VocabularyClient {
     }
     const { id, version, text, name } = s.draft
     const approve = action.commit === 'approve'
-    const content = { markdown: text, word: name, partOfSpeech: s.draft.partOfSpeech || null }
+    const content = {
+      draft: action.commit === 'draft',
+      markdown: text,
+      word: name,
+      partOfSpeech: s.draft.partOfSpeech || null,
+    }
     this.update({ busy: true, error: '', notice: '' })
     try {
       const result = await (id
@@ -548,15 +688,24 @@ export class VocabularyClient {
             )
           : this.request<Result>('/vocabulary/' + id, 'PUT', { ...content, version })
         : this.request<Result>('/vocabulary', 'POST', { ...content, approve }))
-      const draft: Draft = { ...s.draft, status: 'pending', id: result.id, version: result.version }
+      const draft: Draft = {
+        ...s.draft,
+        status: result.status,
+        id: result.id,
+        version: result.version,
+      }
       this.update({
         ...editorState(s, approve ? { go: 'library' } : { go: 'add', draft }),
         busy: false,
         query: '',
         pageNumber: 1,
-        origin: approve ? 'library' : 'review',
+        origin: approve || action.commit === 'draft' ? 'library' : 'review',
         filters: { ...filters, pageSize: s.filters.pageSize },
-        notice: approve ? result.word + ' approved' : 'Saved for review',
+        notice: approve
+          ? result.word + ' approved'
+          : action.commit === 'draft'
+            ? 'Draft saved'
+            : 'Saved for review',
       })
       this.syncStatus(result.id, result.syncState)
       if (approve) await this.load()

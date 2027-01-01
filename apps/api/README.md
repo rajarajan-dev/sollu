@@ -4,7 +4,7 @@
 
 Use Node 22 and PostgreSQL 15. From the repository root run `bash database/tests/isolated.sh --api` to build and exercise the HTTP routes against a disposable PostgreSQL cluster and Markdown directory.
 
-For a persistent instance, apply `database/migrations/001_vocabulary.sql` once to the intended empty database. In apps/api copy any missing settings from .env.example into .env.development. Set VOCABULARY_ROOT to an existing, dedicated absolute directory owned by the server user. Use a private local filesystem. No client-supplied paths are used.
+For a persistent instance, apply the SQL files under `database/migrations` in numerical order, once each. Existing 001 databases need only `002_dashboard.sql`. In apps/api copy any missing settings from .env.example into .env.development. Set VOCABULARY_ROOT to an existing, dedicated absolute directory owned by the server user. Use a private local filesystem. No client-supplied paths are used.
 
 From apps/api run `pnpm run build`. To create the first admin, provide ADMIN_EMAIL and ADMIN_PASSWORD through the environment for one invocation of `node --env-file=.env.development dist/auth.js`. Use a unique password of at least 12 characters. Remove those variables afterwards. The script never replaces an existing admin. Start with `node --env-file=.env.development dist/index.js`.
 

@@ -94,6 +94,7 @@ export function identify(text: string, fallback = '') {
 export type EditorProps = { readOnly?: boolean; value: string; onChange: (text: string) => void }
 export type AddProps = EditorProps & {
   busy?: boolean
+  onDraft?: () => void
   onSave: () => void
   onApprove: () => void
   onCancel: () => void
@@ -117,14 +118,14 @@ export type Draft = {
   name: string
 }
 export const blank: Draft = { text: '', name: '' }
-export type Screen = 'library' | 'add' | 'review' | 'import'
+export type Screen = 'library' | 'add' | 'review' | 'import' | 'dashboard' | 'settings'
 export const sections = [
-  { id: 'dashboard', label: 'Dashboard', disabled: true },
+  { id: 'dashboard', label: 'Dashboard' },
   { id: 'library', label: 'Vocabulary Library' },
   { id: 'add', label: 'Add Vocabulary' },
   { id: 'import', label: 'Import Files' },
   { id: 'review', label: 'Review Queue' },
-  { id: 'settings', label: 'Settings', disabled: true },
+  { id: 'settings', label: 'Settings' },
 ]
 export function startEditor(initial?: string) {
   return {
@@ -139,7 +140,9 @@ export function startEditor(initial?: string) {
 }
 type State = ReturnType<typeof startEditor>
 type Action =
-  { go: Screen; draft?: Draft } | { edit: Partial<Draft> } | { commit: 'save' | 'approve' }
+  | { go: Screen; draft?: Draft }
+  | { edit: Partial<Draft> }
+  | { commit: 'save' | 'approve' | 'draft' }
 export function editorState(s: State, a: Action): State {
   if ('go' in a)
     return {
@@ -174,8 +177,14 @@ export function editorState(s: State, a: Action): State {
   const rest = s.pending.filter((d) => d !== s.saved)
   if ([...rest, ...s.published].some((d) => identify(d.text, d.name).filename === filename))
     return { ...s, error: 'This filename is already in use. Choose a different word.' }
-  return a.commit === 'save'
-    ? { ...s, pending: [s.draft, ...rest], saved: s.draft, notice: 'Saved for review', error: '' }
+  return a.commit !== 'approve'
+    ? {
+        ...s,
+        pending: [s.draft, ...rest],
+        saved: s.draft,
+        notice: a.commit === 'draft' ? 'Draft saved' : 'Saved for review',
+        error: '',
+      }
     : {
         ...s,
         pending: rest,

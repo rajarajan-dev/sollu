@@ -39,7 +39,7 @@ export function write(approval = false, importing = false) {
         word: row.word,
         filename: row.filename,
         revisionId: row.id,
-        status: approve ? 'approved' : 'pending',
+        status: approve ? 'approved' : row.is_draft ? 'draft' : 'pending',
         version: (
           await db.query('SELECT xmin::text AS version FROM vocabulary_revisions WHERE id=$1', [
             row.id,

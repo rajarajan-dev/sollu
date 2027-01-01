@@ -1,5 +1,15 @@
 import { constants } from 'node:fs';
-import { lstat, mkdir, open, link, rename, unlink, writeFile, realpath } from 'node:fs/promises';
+import {
+  opendir,
+  lstat,
+  mkdir,
+  open,
+  link,
+  rename,
+  unlink,
+  writeFile,
+  realpath,
+} from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { PoolClient } from 'pg';
@@ -7,12 +17,17 @@ import { pool } from '../db';
 import { check, hash, maxBytes, Problem, transaction } from './core';
 import { current, save } from './repository';
 
-async function resolveFile(relative: string) {
+async function storageRoot() {
   const root = process.env.VOCABULARY_ROOT;
   check(root && path.isAbsolute(root), 'Configure an absolute VOCABULARY_ROOT', 503);
-  check(/^([A-Z]|Other)\/[^./\\][^/\\]*\.md$/.test(relative), 'Unsafe file path', 409);
   const base = await realpath(root);
   check(base !== path.parse(base).root, 'Use a dedicated vocabulary directory', 503);
+  return base;
+}
+
+async function resolveFile(relative: string) {
+  check(/^([A-Z]|Other)\/[^./\\][^/\\]*\.md$/.test(relative), 'Unsafe file path', 409);
+  const base = await storageRoot();
   const folder = path.join(base, path.dirname(relative));
   try {
     await mkdir(folder, { mode: 0o700 });
@@ -197,5 +212,47 @@ export async function scan() {
     }
   } finally {
     scanning = false;
+  }
+}
+
+// Measure files on the API host, including external edits awaiting synchronization.
+export async function storageUsage() {
+  try {
+    const directory = await storageRoot();
+    const folders: { name: string; files: number; bytes: number }[] = [];
+    const largest: { name: string; bytes: number }[] = [];
+    let files = 0,
+      bytes = 0;
+    const root = await opendir(directory);
+    for await (const entry of root) {
+      if (!entry.isDirectory() || !/^([A-Z]|Other)$/.test(entry.name)) continue;
+      const folder = { name: entry.name, files: 0, bytes: 0 };
+      const dir = await opendir(path.join(directory, entry.name));
+      for await (const file of dir) {
+        if (!file.isFile() || file.name.startsWith('.') || !file.name.toLowerCase().endsWith('.md'))
+          continue;
+        const name = entry.name + '/' + file.name;
+        const stat = await lstat(path.join(directory, name));
+        if (!stat.isFile() || stat.nlink !== 1) continue;
+        folder.files++;
+        folder.bytes += stat.size;
+        if (largest.length < 10 || stat.size > largest[9].bytes) {
+          largest.push({ name, bytes: stat.size });
+          largest.sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name));
+          if (largest.length > 10) largest.pop();
+        }
+      }
+      if (folder.files) folders.push(folder);
+      files += folder.files;
+      bytes += folder.bytes;
+    }
+    folders.sort((a, b) => a.name.localeCompare(b.name));
+    return { directory, files, bytes, folders, largest };
+  } catch (error) {
+    if (error instanceof Problem) throw error;
+    throw new Problem(
+      503,
+      'Unable to read the vocabulary directory. Check the server path and permissions, then retry.',
+    );
   }
 }

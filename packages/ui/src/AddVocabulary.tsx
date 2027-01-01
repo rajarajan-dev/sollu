@@ -9,6 +9,8 @@ import {
   type Screen,
 } from '@repo/shared/editor'
 import { VocabularyClient, type WorkspaceProps } from '@repo/shared/vocabulary'
+import { Settings } from './Settings'
+import { Dashboard } from './Dashboard'
 import { ImportFiles } from './ImportFiles'
 import { ReviewQueue } from './ReviewQueue'
 import { VocabularyLibrary } from './VocabularyLibrary'
@@ -23,6 +25,7 @@ export function AddVocabulary({
   onChange,
   onCancel,
   busy,
+  onDraft,
   onSave,
   onApprove,
   dirty,
@@ -66,6 +69,11 @@ export function AddVocabulary({
           >
             Cancel
           </Button>
+          {onDraft && (
+            <Button compact size="medium" variant="outline" disabled={busy} onClick={onDraft}>
+              Save draft
+            </Button>
+          )}
           <Button
             compact
             size="medium"
@@ -163,6 +171,7 @@ export function VocabularyWorkspace({ initial, client, samples, startInReview }:
       onApprove={() => {
         dispatch({ commit: 'approve' })
       }}
+      onDraft={() => dispatch({ commit: 'draft' })}
       onSave={() => dispatch({ commit: 'save' })}
       dirty={dirty}
       notice={client ? s.notice : s.notice ? s.notice + ' · Session only' : ''}
@@ -235,14 +244,19 @@ export function VocabularyWorkspace({ initial, client, samples, startInReview }:
         if (s.preview && id === s.page) store.closePreview()
         else if (id !== s.page) go(id as Screen | 'logout')
       }}
-      search={{
-        value: query,
-        onChange: setQuery,
-        onSearch: () => {
-          if (s.page === 'add' || s.page === 'import') go('library', undefined, query)
-          else if (!s.busy) store.load(1)
-        },
-      }}
+      search={
+        s.page === 'settings'
+          ? undefined
+          : {
+              value: query,
+              onChange: setQuery,
+              onSearch: () => {
+                if (s.page === 'dashboard' || s.page === 'add' || s.page === 'import')
+                  go('library', undefined, query)
+                else if (!s.busy) store.load(1)
+              },
+            }
+      }
     >
       {s.warning && (
         <div role="alert" className="mb-3 flex items-center gap-4 text-error">
@@ -254,6 +268,10 @@ export function VocabularyWorkspace({ initial, client, samples, startInReview }:
       )}
       {s.page === 'add' ? (
         editor
+      ) : s.page === 'settings' ? (
+        <Settings store={store} />
+      ) : s.page === 'dashboard' ? (
+        <Dashboard store={store} />
       ) : s.page === 'import' ? (
         <ImportFiles store={store} />
       ) : review ? (

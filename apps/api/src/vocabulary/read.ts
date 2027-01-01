@@ -1,8 +1,7 @@
 import { pool } from '../db';
 import { check, kinds, route, uuid } from './core';
 
-const fields =
-  'entry_id AS id, id AS "revisionId",word,filename,entry_type AS "entryType",initial,part_of_speech AS "partOfSpeech",common_forms AS "commonForms",status,updated_at AS "updatedAt",approved_at AS "approvedAt"';
+const fields = `entry_id AS id, id AS "revisionId",word,filename,entry_type AS "entryType",initial,part_of_speech AS "partOfSpeech",common_forms AS "commonForms",CASE WHEN is_draft THEN 'draft' ELSE status::text END AS status,updated_at AS "updatedAt",approved_at AS "approvedAt"`;
 function numberParam(v: unknown, fallback: number, max: number) {
   if (v === undefined) return fallback;
   check(typeof v === 'string' && /^[1-9]\d*$/.test(v) && Number(v) <= max, 'Invalid pagination');
@@ -20,10 +19,13 @@ export function list(pending = false, workspace = false) {
       ? [
           "(status='pending' OR (status='approved' AND NOT EXISTS (SELECT 1 FROM vocabulary_revisions newer WHERE newer.entry_id=vocabulary_revisions.entry_id AND newer.status='pending')))",
         ]
-      : [pending ? "status='pending'" : "status='approved'"];
+      : [pending ? "status='pending' AND NOT is_draft" : "status='approved'"];
     if (workspace && status) {
-      check(status === 'approved' || status === 'pending', 'Invalid review status');
-      filters.push('status=' + param(status));
+      check(
+        status === 'approved' || status === 'pending' || status === 'draft',
+        'Invalid review status',
+      );
+      filters.push(status === 'draft' ? 'is_draft' : 'NOT is_draft AND status=' + param(status));
     }
     for (const v of [initial, entryType, partOfSpeech, q, exact, sort])
       check(v === undefined || (typeof v === 'string' && v.length <= 200), 'Invalid filter');
@@ -80,15 +82,15 @@ export function list(pending = false, workspace = false) {
     res.json({ items: rows.rows, page, pageSize, total });
   });
 }
-export function detail(pending = false) {
+export function detail(pending = false, draft = false) {
   return route(async (req, res) => {
     const id = uuid(req.params.id);
     const row = (
       await pool.query(
         'SELECT ' +
           fields +
-          ',markdown,source,xmin::text AS version FROM vocabulary_revisions WHERE entry_id=$1 AND status=$2',
-        [id, pending ? 'pending' : 'approved'],
+          ',markdown,source,xmin::text AS version FROM vocabulary_revisions WHERE entry_id=$1 AND status=$2 AND is_draft=$3',
+        [id, pending ? 'pending' : 'approved', draft],
       )
     ).rows[0];
     check(row, 'Entry not found', 404);
@@ -107,3 +109,20 @@ export function detail(pending = false) {
     res.json({ ...row, words, related });
   });
 }
+
+export const dashboard = route(async (_req, res) => {
+  const { rows } = await pool.query(`
+ WITH current_entries AS NOT MATERIALIZED (SELECT * FROM admin_vocabulary),
+ totals AS (
+ SELECT count(*)::int AS total,
+ count(*) FILTER (WHERE status='approved')::int AS approved,
+ count(*) FILTER (WHERE status='pending')::int AS pending,
+ count(*) FILTER (WHERE status='draft')::int AS drafts FROM current_entries)
+ SELECT totals.*, (SELECT max(last_synced_at) FROM vocabulary_files) AS "lastSyncedAt",
+ ARRAY(SELECT row_to_json(a) FROM (
+ SELECT entry_id AS id,word,status,created_at AS at FROM current_entries ORDER BY created_at DESC,entry_id LIMIT 6) a) AS added,
+ ARRAY(SELECT row_to_json(m) FROM (
+ SELECT entry_id AS id,word,status,updated_at AS at FROM current_entries WHERE updated_at>created_at ORDER BY updated_at DESC,entry_id LIMIT 6) m) AS modified
+ FROM totals`);
+  res.json(rows[0]);
+});

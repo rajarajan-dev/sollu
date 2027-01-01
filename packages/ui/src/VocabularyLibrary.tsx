@@ -19,7 +19,6 @@ export function VocabularyLibrary({
   total,
   page,
   review,
-  demo,
   loading,
   error,
   busy,
@@ -58,7 +57,7 @@ export function VocabularyLibrary({
                   variant="filter"
                   label="Review status"
                   value={f.status}
-                  options={demo ? [...statuses, { label: 'Draft', value: 'draft' }] : statuses}
+                  options={[...statuses, { label: 'Draft', value: 'draft' }]}
                   onChange={(status) => onChange({ status })}
                 />
               </div>
