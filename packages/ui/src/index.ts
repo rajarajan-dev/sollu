@@ -33,3 +33,5 @@ export type {
   NavigationEntry,
   PageHeaderProps,
 } from '@repo/shared'
+export { MarkdownToolbar, MarkdownEditor, MarkdownPreview } from './MarkdownEditor'
+export { AddVocabulary, VocabularyWorkspace } from './AddVocabulary'

@@ -6,12 +6,16 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./design/*": "./design/*"
+    "./design/*": "./design/*",
+    "./editor": "./src/editor.ts"
   },
   "scripts": {
     "type-check": "tsc --noEmit"
   },
   "devDependencies": {
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "marked": "15.0.12"
   }
 }

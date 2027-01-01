@@ -1,3 +1,5 @@
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular'
 import './global.css'
 import { useState } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, View, Text } from 'react-native'
@@ -5,15 +7,28 @@ import { useFonts } from 'expo-font'
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular'
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold'
 import { demoAdminError } from '@repo/shared'
-import { BrandLockup, Card, TextField, PasswordField, Button } from '@repo/ui-native'
+import {
+  VocabularyWorkspace,
+  BrandLockup,
+  Card,
+  TextField,
+  PasswordField,
+  Button,
+} from '@repo/ui-native'
 
 export default function App() {
-  const [ready, error] = useFonts({ Inter_400Regular, Inter_600SemiBold })
+  const [ready, error] = useFonts({ JetBrainsMono_400Regular, Inter_400Regular, Inter_600SemiBold })
   const [signedIn, setSignedIn] = useState(false)
   if (error) throw error
   if (!ready) return null
   if (signedIn)
-    return <View accessibilityLabel="Vocabulary Library" className="flex-1 bg-background" />
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView style={{ flex: 1 }}>
+          <VocabularyWorkspace />
+        </SafeAreaView>
+      </SafeAreaProvider>
+    )
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}

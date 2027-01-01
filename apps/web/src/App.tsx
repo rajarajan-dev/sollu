@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { demoAdminError } from '@repo/shared'
-import { BrandLockup, Card, TextField, PasswordField, Button } from '@repo/ui'
+import { VocabularyWorkspace, BrandLockup, Card, TextField, PasswordField, Button } from '@repo/ui'
 
 export default function App() {
   const [signedIn, setSignedIn] = useState(false)
-  if (signedIn) return <main aria-label="Vocabulary Library" className="min-h-dvh bg-background" />
+  if (signedIn) return <VocabularyWorkspace />
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-5 py-10">
       <div className="w-full max-w-[480px]">
