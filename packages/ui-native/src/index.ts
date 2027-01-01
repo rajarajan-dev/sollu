@@ -25,3 +25,11 @@ export { DataTable, type DataTableProps } from './DataTable'
 export { Pagination } from './Pagination'
 export { PageSizeSelector } from './PageSizeSelector'
 export type { PaginationProps, PageSizeSelectorProps, RowSelection } from '@repo/shared'
+export { AdminLayout, WorkspaceHeader, Sidebar, NavigationItem, PageHeader } from './AdminLayout'
+export type {
+  AdminLayoutProps,
+  WorkspaceHeaderProps,
+  NavigationProps,
+  NavigationEntry,
+  PageHeaderProps,
+} from '@repo/shared'
